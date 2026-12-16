@@ -8,7 +8,8 @@ job ran on a supercomputer". You don't need any HPC experience. For a one-page v
 
 PiHPC is a small supercomputer built from 30 Raspberry Pis. It is set up like
 NERSC's Perlmutter, scaled down to Pis:
-- a **login node** (`login01`) where you log in, edit and compile
+- two **login nodes** (`login01` and `login02`, reached together as `login`) where you log
+  in, edit and compile
 - 28 **compute nodes** (`nid0001`–`nid0028`), each with 4 cores and 1 GB of memory, where your jobs run
 - the **Slurm** batch scheduler, with Perlmutter's QOS names and `-C cpu`
 - Perlmutter's filesystem paths (`$HOME`, `$SCRATCH`, `$CFS`)
@@ -21,16 +22,23 @@ private network, with **no internet and no Wi-Fi**.
 
 ### 2.1 Plug in
 
-1. Plug an Ethernet cable from your laptop into one of the small switches on the tables. No
-   Ethernet port? Use a USB-C or USB-A Ethernet adapter. The booth staff may have a spare.
+1. Plug an Ethernet cable from your laptop into the small switch on your table. No
+   Ethernet port? Ask the booth staff for a loaner USB-C Ethernet adapter.
 2. Wait about 10 seconds. The cluster's head node (`head01`) gives your laptop an address by
    DHCP.
 
-<!-- TODO: the table switches are not in the booth layout, the packing list or the BOM yet.
-     docs/PACKING.md:89-93 and docs/packing/build.py:302 show only the core switch with
-     ports 1-4 in use (cases A and B, head01, admin laptop). The core switch is a
-     TL-SG108E (8 ports), so ports 5-8 are free for table switch uplinks; the BOM lists
-     only 5 x 3 m Cat6 cables and no table switches. -->
+The table switches form the **attendee network**, `10.20.0.0/24`. It is separate from the
+network the cluster's nodes use to talk to each other, and your laptop can't reach that one at
+all. On the attendee network you see only three machines:
+
+| Name | Address | What it is |
+|---|---|---|
+| `portal` (`head01`) | `10.20.0.1` | the web portal; also gives out addresses, names and time |
+| `login01` | `10.20.0.2` | login node 1 (it also drives the booth monitor) |
+| `login02` | `10.20.0.3` | login node 2 |
+
+The name `login` points at both login nodes and picks one for you. All names also work with
+the domain added, for example `portal.pihpc.internal`.
 
 ### 2.2 Check your address
 
@@ -38,13 +46,15 @@ Your wired connection should show:
 
 | Setting | Value |
 |---|---|
-| IP address | `10.10.0.200` to `10.10.0.250` |
+| IP address | `10.20.0.50` to `10.20.0.250` |
 | Subnet mask | `255.255.255.0` |
-| DNS server | `10.10.0.1` |
+| DNS server | `10.20.0.1` |
 | Router / gateway | none |
 | Search domain | `pihpc.internal` |
 
-"No internet" on this connection is normal: the cluster has no internet.
+"No internet" on this connection is normal: the cluster has no internet. Because the cable
+gives your laptop no gateway, you can **keep Wi-Fi on**: your internet traffic still goes over
+Wi-Fi, and cluster traffic goes over the cable.
 
 **Windows** (PowerShell):
 
@@ -55,46 +65,33 @@ ipconfig
 **macOS** (Terminal; the Ethernet adapter may be `en1`, `en5`, …):
 
 ```bash
-ifconfig | grep "inet 10.10.0."
+ifconfig | grep "inet 10.20.0."
 ```
 
 **Linux**:
 
 ```bash
-ip -4 addr | grep "10.10.0."
+ip -4 addr | grep "10.20.0."
 ```
 
 Then check that you can reach the head node:
 
 ```bash
-ping 10.10.0.1
+ping portal
 ```
 
-(Press Ctrl+C to stop it on macOS and Linux.)
-
-<!-- TODO: the attendee DHCP pool is pihpc_dhcp_pool 10.10.0.200-10.10.0.250
-     (ansible/group_vars/all.yml:19), 51 addresses with 1 h leases
-     (ansible/roles/head_services/templates/dnsmasq.conf.j2:25). That is enough for a few
-     tables (about 50 laptops, minus the admin laptop), but laptops share the cluster's
-     /24 with the nodes; there is no separate user subnet or VLAN. -->
+If the name doesn't answer, try the address: `ping 10.20.0.1`. (Press Ctrl+C to stop it on
+macOS and Linux.)
 
 ### 2.3 Open the portal
 
 Open this in your browser:
 
-**<https://10.10.0.1/>**
+**<https://portal/>**
 
-Type the `https://` part. Inside the cluster the portal is also called `https://portal`, but
-on many laptops that name doesn't work (see [Troubleshooting](#24-troubleshooting)), so the
-address above is the reliable one.
-
-<!-- TODO: the cluster domain is pihpc.internal (ansible/group_vars/all.yml:5). macOS and most
-     Linux desktops send *.local lookups to mDNS, not to the cluster's DNS, so
-     https://portal(.pihpc.internal) often fails from attendee laptops. Plain
-     http://10.10.0.1 redirects to https://portal.pihpc.internal
-     (ansible/roles/head_services/templates/nginx-repo.conf.j2:15,
-     ansible/roles/portal/templates/nginx-portal.conf.j2:6), so it fails too. Consider a
-     non-.local domain, or redirecting to https://10.10.0.1. -->
+Type the `https://` part. If the name doesn't work on your laptop (see
+[Troubleshooting](#26-troubleshooting)), use the address instead: **<https://10.20.0.1/>**.
+Both reach the same portal.
 
 The first time, your browser warns that the connection is not private. That's because the
 cluster signs its own certificates (there is no internet to reach a public authority). You can
@@ -105,22 +102,30 @@ below.
 
 This removes the warnings and is needed if you use `sshproxy.sh` (section 4.3).
 
-1. Download the CA certificate from **<https://10.10.0.1/ca.crt>**. Accept the warning once,
-   or on macOS/Linux run:
+1. Download the CA certificate from **<http://10.20.0.1/ca.crt>** (plain `http`, so there is
+   no warning), or on macOS/Linux run:
 
    ```bash
-   curl -k -o pihpc-ca.crt https://10.10.0.1/ca.crt
+   curl -o pihpc-ca.crt http://10.20.0.1/ca.crt
    ```
 
-2. Compare its fingerprint with the one posted at the booth:
+   On Windows (PowerShell), use `curl.exe` with the same options.
+
+2. Check it before you trust it. Plain `http` can't prove where the file came from, so compare
+   its fingerprint with the **fingerprint sign** at the booth (taped to the service case):
 
    ```bash
    openssl x509 -noout -fingerprint -sha256 -in pihpc-ca.crt
    ```
 
-   <!-- TODO: the CA is only served over HTTPS (nginx-portal.conf.j2:19), so the first
-        download can't be verified, and no fingerprint is published for attendees. Print
-        the CA's SHA-256 fingerprint on the table card or a booth sign. -->
+   On Windows (PowerShell), without `openssl`:
+
+   ```powershell
+   $c = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2 "$PWD\pihpc-ca.crt"; [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($c.RawData))
+   ```
+
+   (It prints `-` where the sign has `:`.) If the fingerprint doesn't match the sign exactly,
+   **stop** and tell the staff.
 
 3. Trust it:
    - **Windows** (PowerShell, current user only):
@@ -139,23 +144,70 @@ This removes the warnings and is needed if you use `sshproxy.sh` (section 4.3).
 
 Remove the certificate again after the event: a trusted CA can vouch for any website.
 
-### 2.5 Troubleshooting
+Once it is trusted, both `https://portal/` and `https://10.20.0.1/` load without a warning.
+
+### 2.5 Optional: trust the login nodes' SSH keys
+
+Every node's SSH host key is signed by the cluster's **SSH host CA**. Add that CA to your
+laptop once, and SSH never asks "Are you sure you want to continue connecting?" for any login
+node.
+
+1. Download the line:
+
+   ```bash
+   curl -o ssh_known_hosts http://10.20.0.1/ssh_known_hosts
+   ```
+
+   (Windows: `curl.exe -o ssh_known_hosts http://10.20.0.1/ssh_known_hosts`.)
+
+2. Compare its fingerprint with the SSH host CA fingerprint on the booth sign:
+
+   ```bash
+   cut -d' ' -f3- ssh_known_hosts | ssh-keygen -l -E sha256 -f -
+   ```
+
+   The file is one `@cert-authority` line, which `ssh-keygen` can't read whole, so this strips
+   the first two fields and fingerprints the key itself. On Windows (PowerShell):
+
+   ```powershell
+   ((Get-Content ssh_known_hosts) -split ' ', 3)[2] | Set-Content hostca.pub
+   ssh-keygen -l -E sha256 -f hostca.pub
+   ```
+
+   If it doesn't match exactly, stop and tell the staff.
+
+3. Append it to your known hosts file:
+   - **macOS and Linux**:
+
+     ```bash
+     mkdir -p ~/.ssh && cat ssh_known_hosts >> ~/.ssh/known_hosts
+     ```
+
+   - **Windows** (PowerShell):
+
+     ```powershell
+     mkdir $HOME\.ssh -Force; Get-Content ssh_known_hosts | Add-Content $HOME\.ssh\known_hosts
+     ```
+
+     (That file is `%USERPROFILE%\.ssh\known_hosts`.)
+
+After that, `ssh alice@login` connects with no host-key prompt. Remove the line again after the
+event.
+
+### 2.6 Troubleshooting
 
 | Symptom | What to try |
 |---|---|
-| No `10.10.0.x` address | Check the cable and that the switch port light is on. Try another port or table. With a USB adapter, check the OS sees it (Windows: *Network Connections*; macOS: *System Settings → Network*). |
+| No `10.20.0.x` address | Check the cable and that the switch port light is on. Try another port or table. With a USB adapter, check the OS sees it (Windows: *Network Connections*; macOS: *System Settings → Network*). |
 | A `169.254.x.x` address | DHCP didn't answer. Unplug, wait 5 seconds, plug back in. If it keeps happening, tell the staff. |
-| Address OK, but the portal won't load | Use the IP address, `https://10.10.0.1/`, not a name. Make sure you typed `https://`. |
-| Names like `portal` or `login01` don't resolve | Use the IP addresses: portal `10.10.0.1`, login node `10.10.0.2`. Your Wi-Fi's DNS may be answering instead of the cluster's; turning Wi-Fi off often fixes names. |
-| Nothing at `10.10.0.x` answers | **Disconnect any VPN** (corporate VPNs often block local networks). Turn off Wi-Fi if the venue network also uses `10.10.0.x`. |
-| You set a static IP before | Set the Ethernet connection back to automatic (DHCP). Please don't pick an address yourself: `10.10.0.1`–`10.10.0.128` belong to the cluster, and a clash takes a node offline for everyone. |
-| Firewall software on your laptop | Allow outgoing connections to `10.10.0.1` (HTTPS) and `10.10.0.2` (SSH). |
-
-You can keep Wi-Fi on: the cluster gives your laptop no gateway, so your internet traffic
-still goes over Wi-Fi, and cluster traffic goes over the cable.
+| Address OK, but the portal won't load | Use the IP address, `https://10.20.0.1/`, instead of the name. Make sure you typed `https://`. |
+| Names like `portal` or `login` don't resolve | Use the IP addresses: portal `10.20.0.1`, login nodes `10.20.0.2` (`login01`) and `10.20.0.3` (`login02`). Names only work when your laptop asks the cluster's DNS; your Wi-Fi's DNS or a VPN may be answering instead. Turning Wi-Fi off often fixes names. |
+| Nothing at `10.20.0.x` answers | **Disconnect any VPN** (corporate VPNs often block local networks). Turn off Wi-Fi if the venue network also uses `10.20.0.x`: the two networks clash. |
+| You set a static IP before | Set the Ethernet connection back to automatic (DHCP). If you really must set one, never use `10.20.0.1`–`10.20.0.49`: they belong to the cluster, and a clash takes the portal or a login node offline for everyone. |
+| Firewall software on your laptop | Allow outgoing connections to `10.20.0.1` (HTTP and HTTPS) and `10.20.0.2`, `10.20.0.3` (SSH). |
 
 Please don't share your laptop's internet connection onto the cable, or run a DHCP server on
-it. The cluster's nodes get their addresses over the same network.
+it. Every other laptop at the booth gets its address over the same network.
 
 ## 3. Get an account
 
@@ -173,7 +225,7 @@ get:
 
 ### 3.2 First login on the portal
 
-1. Open <https://10.10.0.1/> and click **Sign in**.
+1. Open <https://portal/> (or <https://10.20.0.1/>) and click **Sign in**.
 2. Enter your username and initial password. You land on **My account**.
 
 ### 3.3 Change your password
@@ -210,23 +262,30 @@ staff can reset your MFA.
 You need an SSH client. Windows 10 and 11, macOS and Linux all have `ssh` built in: use
 PowerShell on Windows, or Terminal on macOS and Linux.
 
-The login node is **`login01`, at `10.10.0.2`**. There are three ways in. Pick one.
+There are two login nodes, `login01` (`10.20.0.2`) and `login02` (`10.20.0.3`). Connect to
+**`login`** and it picks one for you, like `perlmutter.nersc.gov` does. If names don't work on
+your laptop, use `10.20.0.2` instead of `login`.
+
+Your files in `$HOME` and `$SCRATCH` are the same on both login nodes. Running programs and
+`tmux` or `screen` sessions live on one node, though: to get back to a `tmux` session, log in
+to that node by name (`ssh alice@login01` or `ssh alice@login02`), not to `login`. The banner
+and your prompt show which node you are on.
+
+You can't log in to the head node (`portal`); it is for the staff only.
+
+There are three ways in. Pick one.
 
 ### 4.1 Password and one-time code
 
 This needs MFA (section 3.4). Replace `alice` with your username:
 
 ```bash
-ssh alice@10.10.0.2
+ssh alice@login
 ```
 
-1. The first time, SSH asks whether you trust the host. Type `yes`.
+1. If you did section 2.5, SSH doesn't ask about the host. Otherwise, the first time, SSH asks
+   whether you trust the host: do section 2.5 instead of typing `yes` blindly.
 2. Enter your password, then the 6-digit code from your app when asked.
-
-<!-- TODO: laptops can't verify login01's host key: the cluster's SSH host CA
-     (@cert-authority line) is only installed on the nodes
-     (ansible/roles/pki/tasks/main.yml:99-107). Publish that line on the portal so
-     attendees can add it to ~/.ssh/known_hosts. -->
 
 ### 4.2 sshproxy certificate from the portal (easiest on Windows)
 
@@ -252,7 +311,7 @@ Move-Item $HOME\Downloads\pihpc, $HOME\Downloads\pihpc-cert.pub $HOME\.ssh\
 ```
 
 ```powershell
-ssh -i $HOME\.ssh\pihpc alice@10.10.0.2
+ssh -i $HOME\.ssh\pihpc alice@login
 ```
 
 **macOS and Linux**:
@@ -262,7 +321,7 @@ mkdir -p ~/.ssh && mv ~/Downloads/pihpc ~/Downloads/pihpc-cert.pub ~/.ssh/ && ch
 ```
 
 ```bash
-ssh -i ~/.ssh/pihpc alice@10.10.0.2
+ssh -i ~/.ssh/pihpc alice@login
 ```
 
 SSH finds `pihpc-cert.pub` automatically because it sits next to `pihpc`.
@@ -275,24 +334,25 @@ key. It needs `bash` and `curl`, and the CA file from section 2.4.
 1. Download the script:
 
    ```bash
-   curl -fsSO --cacert pihpc-ca.crt https://10.10.0.1/sshproxy.sh && chmod +x sshproxy.sh
+   curl -fsSO --cacert pihpc-ca.crt https://portal/sshproxy.sh && chmod +x sshproxy.sh
    ```
 
 2. Get a certificate. At the prompt, type your password **immediately followed by** your
    6-digit code, with no space (for example `MyPassw0rd!123456`):
 
    ```bash
-   ./sshproxy.sh -u alice -U https://10.10.0.1 -c pihpc-ca.crt
+   ./sshproxy.sh -u alice -U https://portal -c pihpc-ca.crt
    ```
 
 3. Log in:
 
    ```bash
-   ssh -i ~/.ssh/pihpc alice@10.10.0.2
+   ssh -i ~/.ssh/pihpc alice@login
    ```
 
-Run `./sshproxy.sh -h` for the other options. Without `-U`, the script uses `https://portal`,
-which may not resolve on your laptop.
+If the name `portal` doesn't resolve on your laptop, use `https://10.20.0.1` in both commands
+instead (the portal's certificate covers the address too). Run `./sshproxy.sh -h` for the
+other options.
 
 ### 4.4 Optional: a shortcut
 
@@ -300,9 +360,12 @@ Add this to `~/.ssh/config` (Windows: `$HOME\.ssh\config`), with your username:
 
 ```
 Host pihpc
-    HostName 10.10.0.2
+    HostName login
     User alice
     IdentityFile ~/.ssh/pihpc
+    ControlMaster auto
+    ControlPath ~/.ssh/cm-%r@%h:%p
+    ControlPersist 10m
 ```
 
 Then you only need:
@@ -310,6 +373,11 @@ Then you only need:
 ```bash
 ssh pihpc
 ```
+
+If names don't work on your laptop, use `HostName 10.20.0.2` instead. The `Control…` lines
+reuse one connection for later `ssh` and `scp` commands, so you type your code less often and
+don't trip the connection limit (section 4.6). Windows' built-in SSH doesn't support them:
+leave those three lines out there.
 
 ### 4.5 What you see
 
@@ -326,7 +394,7 @@ After logging in you see the "Tiny Titan" banner and a short summary:
 ```
 
 The last line is live: how many nodes are busy and how many jobs are queued. (From your
-laptop, use `https://10.10.0.1/` for the portal.)
+laptop, use `https://portal/` or `https://10.20.0.1/` for the portal.)
 
 ### 4.6 If SSH fails
 
@@ -336,12 +404,9 @@ laptop, use `https://10.10.0.1/` for the portal.)
 | The certificate stopped working | It lasts 24 hours. Get a new one (section 4.2 or 4.3). |
 | `Connection timed out` after several failed tries | After 5 failures in 10 minutes, your laptop is blocked for 30 minutes. Ask the staff. |
 | `UNPROTECTED PRIVATE KEY FILE` | Run `chmod 600 ~/.ssh/pihpc` (macOS/Linux). On Windows, ask the staff. |
-
-<!-- TODO: the SSH rate limit on login01 is not per source address:
-     "tcp dport 22 ct state new limit rate over 10/minute burst 20 packets drop"
-     (ansible/roles/firewall/templates/nftables.conf.j2:73) applies to the whole booth. A
-     room of attendees logging in at the same moment will see dropped connections; they
-     should just retry. Consider a per-source meter. -->
+| `ssh` suddenly times out after many quick reconnects | Each laptop may open about 10 new SSH connections a minute to the login nodes. Wait a minute and try again. The `ControlMaster` lines in section 4.4 avoid this. |
+| `REMOTE HOST IDENTIFICATION HAS CHANGED` or a host-key prompt for `login` | Do section 2.5. If you typed `yes` for `login` before, run `ssh-keygen -R login` first. |
+| `Could not resolve hostname login` | Use `10.20.0.2` (`login01`) or `10.20.0.3` (`login02`). See section 2.6. |
 
 ## 5. Filesystems
 
@@ -474,7 +539,7 @@ exit
 
 The portal's **My account** page also lists your jobs (with Cancel, Hold and Release
 buttons) and your finished jobs from the last 7 days. The status page at
-<https://10.10.0.1/> shows every node's load and temperature.
+<https://portal/> shows every node's load and temperature.
 
 ### 6.6 Common errors
 
@@ -622,7 +687,7 @@ From your laptop (not the login node), copy files back with `scp`. `$SCRATCH` is
 `/pscratch/sd/<first letter>/<user>`:
 
 ```bash
-scp -i ~/.ssh/pihpc alice@10.10.0.2:/pscratch/sd/a/alice/hello-mpi/*.out .
+scp -i ~/.ssh/pihpc alice@login:/pscratch/sd/a/alice/hello-mpi/*.out .
 ```
 
 ## 8. Etiquette, limits and help
@@ -645,21 +710,11 @@ The cluster is shared by everyone at the booth, and it has only 28 small nodes.
      only the 14-day $SCRATCH purge (pihpc_scratch_purge_days) and nightly home snapshots
      on head01 exist. State the real policy here once there is one. -->
 
-<!-- TODO: attendee laptops get addresses inside pihpc_cluster_subnet (10.10.0.0/24), so
-     the firewall's "admin SSH only from inside the cluster subnet" rule
-     (ansible/roles/firewall/templates/nftables.conf.j2:76-77) also admits laptops to SSH
-     on head01 and every compute node. head01's sshd trusts sshproxy certificates
-     (ansible/roles/access/templates/sshd-pihpc.conf.j2:14,25) and, unlike compute nodes
-     (pam-sshd-compute.j2:6), has no pam_access rule, so any user with a certificate can
-     log in to head01. Management services (LDAP, NFS, Slurm, munge, node-exporter) are
-     correctly limited to @cluster_nodes (nftables.conf.j2:54,69). Users should only reach
-     the portal (443) and login01 (22). -->
-
 ### Getting help
 
 - **Booth staff** can create accounts, reset passwords and MFA, unblock your laptop, and
   explain any error.
-- The **portal status page** (<https://10.10.0.1/>) shows whether nodes are up or busy.
+- The **portal status page** (<https://portal/>) shows whether nodes are up or busy.
 - `man sbatch`, `man srun` and `module help <name>` work on the login node.
 - Every example has a `README.md` that explains the science and the Slurm options.
 - After the event, NERSC's documentation (docs.nersc.gov) describes the same commands on

@@ -39,13 +39,18 @@ accounts (`pihpc_portal`, `pihpc_demo`) and the admin group (`pihpc_admins`).
 
 The [bill of materials](https://docs.google.com/spreadsheets/d/1WoIKSOMwwB7V7aRelYJfuqoVnJ1hs5d2IcMVOwVw-K8/edit)
 lists every part with a link and a price. The default inventory
-([`ansible/inventory/hosts.yml`](ansible/inventory/hosts.yml)) is the 30-Pi travel build:
+([`ansible/inventory/hosts.yml`](ansible/inventory/hosts.yml)) is the 31-Pi travel build:
 
-| Host | Board | Role | Address |
-|---|---|---|---|
-| `head01` | Pi 4, 8 GB, with a USB SSD | Slurm controller and accounting, LDAP, NFS, CA, portal, apt repo | 10.10.0.1 |
-| `login01` | Pi 3B | login node and the demo kiosk (`vis`) | 10.10.0.2 |
-| `nid0001`–`nid0028` | Pi 3B | compute | 10.10.0.101–128 |
+| Host | Board | Role | Cluster address | Attendee address |
+|---|---|---|---|---|
+| `head01` | Pi 4, 8 GB, with a USB SSD | Slurm controller and accounting, LDAP, NFS, CA, portal, apt repo | 10.10.0.1 | 10.20.0.1 |
+| `login01` | Pi 3B | login node and the demo kiosk (`vis`) | 10.10.0.2 | 10.20.0.2 |
+| `login02` | Pi 3B | login node | 10.10.0.3 | 10.20.0.3 |
+| `nid0001`–`nid0028` | Pi 3B | compute | 10.10.0.101–128 | |
+
+Attendees' laptops join a separate network (10.20.0.0/24) through table switches, and reach only
+the portal and the login nodes; see [ARCHITECTURE.md](docs/ARCHITECTURE.md#attendee-network). It
+is on when the head has a `pihpc_user_ip`; `small.yml` leaves it off.
 
 [`ansible/inventory/small.yml`](ansible/inventory/small.yml) is a 9-Pi layout. There, one Pi is
 head, login and kiosk, and 8 are compute nodes. Use it with `-i inventory/small.yml`.

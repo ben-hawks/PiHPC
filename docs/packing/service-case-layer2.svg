@@ -1,72 +1,99 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 684 447" width="684" height="447" font-family="Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 576" width="960" height="576" font-family="Helvetica, Arial, sans-serif">
 <rect width="100%" height="100%" fill="#ffffff"/>
-<rect x="28.0" y="31.0" width="627.7" height="352.0" rx="14" fill="#3b4048"/>
-<rect x="36.0" y="39.0" width="611.7" height="336.0" rx="8" fill="#f4f5f7" stroke="#3b4048"/>
-<text x="36.0" y="25.5" font-size="17" text-anchor="start" font-weight="bold" fill="#1f2933">Service case · layer 2 (top tray, 2.2 in)</text>
-<text x="647.7" y="25.5" font-size="12" text-anchor="end" font-weight="normal" fill="#4b5563">lift out by the tabs to reach layer 1</text>
-<text x="341.8" y="393.6" font-size="10" text-anchor="middle" font-weight="normal" fill="#6b7280">LATCHES (front)  ·  hinge at the top of the drawing</text>
-<path d="M36.0,414.0 H647.7 M36.0,409.0 v10 M647.7,409.0 v10" stroke="#6b7280" fill="none"/>
-<text x="341.8" y="408.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#4b5563">20.39 in interior</text>
+<rect x="28.0" y="31.0" width="903.7" height="481.0" rx="14" fill="#3b4048"/>
+<rect x="36.0" y="39.0" width="887.7" height="465.0" rx="8" fill="#f4f5f7" stroke="#3b4048"/>
+<text x="36.0" y="25.5" font-size="17" text-anchor="start" font-weight="bold" fill="#1f2933">Service case · layer 2 (lift-out tray, 2.2 in)</text>
+<text x="923.7" y="25.5" font-size="12" text-anchor="end" font-weight="normal" fill="#4b5563">lift out by the tabs to reach layer 1</text>
+<text x="479.8" y="25.5" font-size="11" text-anchor="middle" font-weight="normal" fill="#6b7280">HINGE (back)</text>
+<text x="479.8" y="522.6" font-size="10" text-anchor="middle" font-weight="normal" fill="#6b7280">LATCHES (front)  ·  handle and wheels on the right</text>
+<path d="M36.0,543.0 H923.7 M36.0,538.0 v10 M923.7,538.0 v10" stroke="#6b7280" fill="none"/>
+<text x="479.8" y="537.0" font-size="10" text-anchor="middle" font-weight="normal" fill="#4b5563">29.59 in interior</text>
 <rect x="54.0" y="57.0" width="234.0" height="120.0" rx="4" fill="#d6e6f7" stroke="#2f6aa8" stroke-width="1.5"/>
 <circle cx="62.4" cy="65.4" r="10" fill="#1f2933"/>
-<text x="62.4" y="69.4" font-size="11" text-anchor="middle" font-weight="bold" fill="#ffffff">6</text>
+<text x="62.4" y="69.4" font-size="11" text-anchor="middle" font-weight="bold" fill="#ffffff">9</text>
 <text x="171.0" y="72.6" font-size="11" text-anchor="middle" font-weight="bold" fill="#1f2933">Head module (one velcro plate)</text>
 <rect x="63.0" y="79.5" width="138.0" height="78.0" rx="4" fill="#d6e6f7" stroke="#2f6aa8" stroke-width="1.5"/>
-<text x="132.0" y="115.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#1f2933">head01</text>
-<text x="132.0" y="129.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">Pi 4 in its case</text>
+<text x="132.0" y="108.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#1f2933">head01</text>
+<text x="132.0" y="122.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">Pi 4 in its case</text>
+<text x="132.0" y="136.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">+ USB-Eth (eth1)</text>
 <rect x="208.5" y="87.0" width="76.8" height="59.1" rx="4" fill="#e8e2f6" stroke="#6a4fb0" stroke-width="1.5"/>
 <text x="246.9" y="114.5" font-size="11" text-anchor="middle" font-weight="bold" fill="#1f2933">SSD</text>
 <text x="246.9" y="126.5" font-size="10" text-anchor="middle" font-weight="normal" fill="#1f2933">X9 1 TB</text>
 <rect x="300.0" y="57.0" width="186.0" height="120.0" rx="4" fill="#d9efdc" stroke="#2e7d43" stroke-width="1.5"/>
 <text x="393.0" y="100.0" font-size="13" text-anchor="middle" font-weight="bold" fill="#1f2933">Core switch</text>
-<text x="393.0" y="114.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">TL-SG108E</text>
-<text x="393.0" y="128.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">1: cab A  2: cab B</text>
-<text x="393.0" y="142.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">3: head01  4: laptop</text>
+<text x="393.0" y="114.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">TL-SG108E · grey cables</text>
+<text x="393.0" y="128.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">1 cab A  2 cab B  3 head01</text>
+<text x="393.0" y="142.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">4 admin laptop  5 spare</text>
 <circle cx="308.4" cy="65.4" r="10" fill="#1f2933"/>
-<text x="308.4" y="69.4" font-size="11" text-anchor="middle" font-weight="bold" fill="#ffffff">7</text>
-<rect x="498.0" y="57.0" width="132.0" height="57.0" rx="4" fill="#fbe4c8" stroke="#b5651d" stroke-width="1.5"/>
-<text x="564.0" y="83.5" font-size="11" text-anchor="middle" font-weight="bold" fill="#1f2933">Pi 4 PSU</text>
-<text x="564.0" y="95.5" font-size="10" text-anchor="middle" font-weight="normal" fill="#1f2933">15 W USB-C</text>
+<text x="308.4" y="69.4" font-size="11" text-anchor="middle" font-weight="bold" fill="#ffffff">10</text>
+<rect x="498.0" y="57.0" width="186.0" height="120.0" rx="4" fill="#d2f1ee" stroke="#0f766e" stroke-width="1.5"/>
+<text x="591.0" y="100.0" font-size="13" text-anchor="middle" font-weight="bold" fill="#1f2933">User switch</text>
+<text x="591.0" y="114.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">TL-SG108 · blue cables</text>
+<text x="591.0" y="128.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">1 head01  2 login01</text>
+<text x="591.0" y="142.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">3 login02  4-7 tables</text>
 <circle cx="506.4" cy="65.4" r="10" fill="#1f2933"/>
-<text x="506.4" y="69.4" font-size="11" text-anchor="middle" font-weight="bold" fill="#ffffff">8</text>
-<rect x="498.0" y="120.0" width="132.0" height="57.0" rx="4" fill="#fbe4c8" stroke="#b5651d" stroke-width="1.5"/>
-<text x="564.0" y="146.5" font-size="11" text-anchor="middle" font-weight="bold" fill="#1f2933">USB-C PD 30 W</text>
-<text x="564.0" y="158.5" font-size="10" text-anchor="middle" font-weight="normal" fill="#1f2933">for the monitor</text>
+<text x="506.4" y="69.4" font-size="11" text-anchor="middle" font-weight="bold" fill="#ffffff">11</text>
+<rect x="696.0" y="57.0" width="105.0" height="120.0" rx="4" fill="#fbe4c8" stroke="#b5651d" stroke-width="1.5"/>
+<text x="748.5" y="114.0" font-size="13" text-anchor="middle" font-weight="bold" fill="#1f2933">Pi 4 PSU</text>
+<text x="748.5" y="128.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">15 W USB-C</text>
+<circle cx="704.4" cy="65.4" r="10" fill="#1f2933"/>
+<text x="704.4" y="69.4" font-size="11" text-anchor="middle" font-weight="bold" fill="#ffffff">12</text>
+<rect x="810.0" y="57.0" width="96.0" height="120.0" rx="4" fill="#fbe4c8" stroke="#b5651d" stroke-width="1.5"/>
+<text x="858.0" y="114.0" font-size="13" text-anchor="middle" font-weight="bold" fill="#1f2933">PD 30 W</text>
+<text x="858.0" y="128.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">monitor</text>
 <rect x="54.0" y="189.0" width="330.0" height="129.0" rx="4" fill="#f6dde6" stroke="#a33b63" stroke-width="1.5"/>
 <text x="219.0" y="250.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#1f2933">Keyboard</text>
 <text x="219.0" y="264.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">compact USB</text>
 <circle cx="62.4" cy="197.4" r="10" fill="#1f2933"/>
-<text x="62.4" y="201.4" font-size="11" text-anchor="middle" font-weight="bold" fill="#ffffff">9</text>
+<text x="62.4" y="201.4" font-size="11" text-anchor="middle" font-weight="bold" fill="#ffffff">13</text>
 <rect x="393.0" y="189.0" width="96.0" height="168.0" rx="4" fill="#eeeeee" stroke="#6b7280" stroke-width="1.5"/>
-<text x="441.0" y="242.0" font-size="13" text-anchor="middle" font-weight="bold" fill="#1f2933">Pouch</text>
-<text x="441.0" y="256.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">HDMI x2</text>
-<text x="441.0" y="270.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">micro-HDMI</text>
-<text x="441.0" y="284.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">USB-Eth</text>
-<text x="441.0" y="298.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">mouse</text>
-<text x="441.0" y="312.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">router*</text>
+<text x="441.0" y="249.0" font-size="13" text-anchor="middle" font-weight="bold" fill="#1f2933">Pouch</text>
+<text x="441.0" y="263.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">HDMI x2</text>
+<text x="441.0" y="277.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">micro-HDMI</text>
+<text x="441.0" y="291.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">mouse</text>
+<text x="441.0" y="305.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">router*</text>
 <circle cx="401.4" cy="197.4" r="10" fill="#1f2933"/>
-<text x="401.4" y="201.4" font-size="11" text-anchor="middle" font-weight="bold" fill="#ffffff">10</text>
+<text x="401.4" y="201.4" font-size="11" text-anchor="middle" font-weight="bold" fill="#ffffff">14</text>
 <rect x="498.0" y="189.0" width="132.0" height="168.0" rx="4" fill="#eeeeee" stroke="#6b7280" stroke-width="1.5"/>
 <text x="564.0" y="235.0" font-size="13" text-anchor="middle" font-weight="bold" fill="#1f2933">Tool roll</text>
 <text x="564.0" y="249.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">screwdrivers</text>
 <text x="564.0" y="263.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">power meter</text>
 <text x="564.0" y="277.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">serial x2</text>
 <text x="564.0" y="291.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">SD reader x2</text>
-<text x="564.0" y="305.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">M2.5/M4 screws</text>
-<text x="564.0" y="319.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">velcro</text>
+<text x="564.0" y="305.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">screws, velcro</text>
+<text x="564.0" y="319.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">gaffer tape</text>
 <circle cx="506.4" cy="197.4" r="10" fill="#1f2933"/>
-<text x="506.4" y="201.4" font-size="11" text-anchor="middle" font-weight="bold" fill="#ffffff">11</text>
-<text x="54.0" y="348.0" font-size="10" text-anchor="start" font-weight="normal" fill="#6b7280">* travel router only for gateway or flat mode</text>
-<rect x="36.0" y="425.0" width="14" height="14" rx="3" fill="#d6e6f7" stroke="#2f6aa8"/>
-<text x="54.6" y="435.6" font-size="11" text-anchor="start" font-weight="normal" fill="#374151">Pi boards</text>
-<rect x="123.6" y="425.0" width="14" height="14" rx="3" fill="#d9efdc" stroke="#2e7d43"/>
-<text x="142.2" y="435.6" font-size="11" text-anchor="start" font-weight="normal" fill="#374151">Network</text>
-<rect x="199.2" y="425.0" width="14" height="14" rx="3" fill="#fbe4c8" stroke="#b5651d"/>
-<text x="217.8" y="435.6" font-size="11" text-anchor="start" font-weight="normal" fill="#374151">Power</text>
-<rect x="262.8" y="425.0" width="14" height="14" rx="3" fill="#e8e2f6" stroke="#6a4fb0"/>
-<text x="281.4" y="435.6" font-size="11" text-anchor="start" font-weight="normal" fill="#374151">Storage</text>
-<rect x="338.4" y="425.0" width="14" height="14" rx="3" fill="#f6dde6" stroke="#a33b63"/>
-<text x="357.0" y="435.6" font-size="11" text-anchor="start" font-weight="normal" fill="#374151">Console / demo</text>
-<rect x="456.0" y="425.0" width="14" height="14" rx="3" fill="#eeeeee" stroke="#6b7280"/>
-<text x="474.6" y="435.6" font-size="11" text-anchor="start" font-weight="normal" fill="#374151">Cables and tools</text>
+<text x="506.4" y="201.4" font-size="11" text-anchor="middle" font-weight="bold" fill="#ffffff">15</text>
+<rect x="642.0" y="189.0" width="264.0" height="129.0" rx="4" fill="#eeeeee" stroke="#6b7280" stroke-width="1.5"/>
+<text x="774.0" y="236.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#1f2933">Cat6 3 m</text>
+<text x="774.0" y="250.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">5 grey: cab A, cab B, head01,</text>
+<text x="774.0" y="264.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">admin laptop, spare</text>
+<text x="774.0" y="278.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">1 blue: head01 → user switch</text>
+<circle cx="650.4" cy="197.4" r="10" fill="#1f2933"/>
+<text x="650.4" y="201.4" font-size="11" text-anchor="middle" font-weight="bold" fill="#ffffff">16</text>
+<rect x="54.0" y="330.0" width="330.0" height="156.0" rx="4" fill="#eeeeee" stroke="#6b7280" stroke-width="1.5"/>
+<text x="219.0" y="391.0" font-size="13" text-anchor="middle" font-weight="bold" fill="#1f2933">Sign folder</text>
+<text x="219.0" y="405.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">quick-start cards, one per seat</text>
+<text x="219.0" y="419.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">fingerprint sign (print before you go)</text>
+<text x="219.0" y="433.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">table numbers 1-4</text>
+<circle cx="62.4" cy="338.4" r="10" fill="#1f2933"/>
+<text x="62.4" y="342.4" font-size="11" text-anchor="middle" font-weight="bold" fill="#ffffff">17</text>
+<rect x="393.0" y="369.0" width="513.0" height="117.0" rx="4" fill="#ffffff" stroke="#9ca3af" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="649.5" y="424.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#1f2933">Free</text>
+<text x="649.5" y="438.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">room for a spare monitor or a laptop</text>
+<text x="642.0" y="351.0" font-size="10" text-anchor="start" font-weight="normal" fill="#6b7280">* travel router only for gateway or flat mode</text>
+<rect x="36.0" y="554.0" width="14" height="14" rx="3" fill="#d6e6f7" stroke="#2f6aa8"/>
+<text x="54.6" y="564.6" font-size="11" text-anchor="start" font-weight="normal" fill="#374151">Pi boards</text>
+<rect x="123.6" y="554.0" width="14" height="14" rx="3" fill="#d9efdc" stroke="#2e7d43"/>
+<text x="142.2" y="564.6" font-size="11" text-anchor="start" font-weight="normal" fill="#374151">Cluster network</text>
+<rect x="247.2" y="554.0" width="14" height="14" rx="3" fill="#d2f1ee" stroke="#0f766e"/>
+<text x="265.8" y="564.6" font-size="11" text-anchor="start" font-weight="normal" fill="#374151">Attendee network (blue cables)</text>
+<rect x="460.8" y="554.0" width="14" height="14" rx="3" fill="#fbe4c8" stroke="#b5651d"/>
+<text x="479.4" y="564.6" font-size="11" text-anchor="start" font-weight="normal" fill="#374151">Power</text>
+<rect x="524.4" y="554.0" width="14" height="14" rx="3" fill="#e8e2f6" stroke="#6a4fb0"/>
+<text x="543.0" y="564.6" font-size="11" text-anchor="start" font-weight="normal" fill="#374151">Storage</text>
+<rect x="600.0" y="554.0" width="14" height="14" rx="3" fill="#f6dde6" stroke="#a33b63"/>
+<text x="618.6" y="564.6" font-size="11" text-anchor="start" font-weight="normal" fill="#374151">Console / demo</text>
+<rect x="717.6" y="554.0" width="14" height="14" rx="3" fill="#eeeeee" stroke="#6b7280"/>
+<text x="736.2" y="564.6" font-size="11" text-anchor="start" font-weight="normal" fill="#374151">Cables and tools</text>
 </svg>

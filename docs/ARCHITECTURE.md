@@ -20,16 +20,17 @@ variables (`pihpc_*`) and helper commands (`pihpc-admin`, …) share the `pihpc`
 | `vis`     | (vis / workflow nodes)  | slurmd in the `vis` partition; owns the display; runs the demo render rank |
 | `compute` | `nid00xxxx`             | slurmd in the `cpu` partition; SSH only through `pam_slurm_adopt` |
 
-Roles are Ansible inventory groups and can overlap. The default inventory is the 30-Pi travel build
+Roles are Ansible inventory groups and can overlap. The default inventory is the 31-Pi travel build
 ([PACKING.md](PACKING.md)):
 
-| Host       | Board        | Roles        | Cluster IP    |
-|------------|--------------|--------------|---------------|
-| `head01`   | Pi 4, 8 GB   | head         | 10.10.0.1     |
-| `login01`  | Pi 3B        | login, vis   | 10.10.0.2     |
-| `nid0001`  | Pi 3B        | compute      | 10.10.0.101   |
-| …          |              | compute      | …             |
-| `nid0028`  | Pi 3B        | compute      | 10.10.0.128   |
+| Host       | Board        | Roles        | Cluster IP    | Attendee IP |
+|------------|--------------|--------------|---------------|-------------|
+| `head01`   | Pi 4, 8 GB   | head         | 10.10.0.1     | 10.20.0.1   |
+| `login01`  | Pi 3B        | login, vis   | 10.10.0.2     | 10.20.0.2   |
+| `login02`  | Pi 3B        | login        | 10.10.0.3     | 10.20.0.3   |
+| `nid0001`  | Pi 3B        | compute      | 10.10.0.101   |             |
+| …          |              | compute      | …             |             |
+| `nid0028`  | Pi 3B        | compute      | 10.10.0.128   |             |
 
 `inventory/small.yml` is a 9-Pi layout, where `login01` is head, login and vis and `nid0001`–`nid0008`
 are compute. When the head and the login node are separate hosts, the head pushes the pam_oath
@@ -38,6 +39,8 @@ with a key that can only run a forced command that replaces that one file.
 
 `/etc/hosts` gives service aliases, so configuration names services rather than machines:
 `slurmctl`, `slurmdb`, `ldap`, `nfs`, `ntp`, `portal`, `repo`. Each resolves to the head node.
+`login` resolves to every login node, like `perlmutter.nersc.gov`. The domain is `pihpc.internal`:
+`.local` belongs to mDNS, and macOS and Linux laptops would not ask dnsmasq for it.
 
 ## 2. Networking (`pihpc_network_mode`)
 
@@ -49,6 +52,41 @@ with a key that can only run a forced command that replaces that one file.
   never reachable from outside.
 * `flat`: every node sits on an existing LAN with a router. This is the simplest option, but the
   least realistic.
+
+### Attendee network
+
+People at the booth do not join the cluster network. Their laptops plug into table switches that
+feed a separate **user switch**, on 10.20.0.0/24. Only `head01` and the login nodes join it, each
+through a USB Ethernet adapter (`pihpc_user_iface`, `eth1`). It is on whenever the head has a
+`pihpc_user_ip` in the inventory. It works in every `pihpc_network_mode`.
+
+| Zone | Subnet | Who is on it | What it can reach |
+|---|---|---|---|
+| Cluster | 10.10.0.0/24, core switch | every node, the admin laptop | everything, per role |
+| Attendee | 10.20.0.0/24, user switch | laptops, `head01`, login nodes | the head's HTTP/HTTPS, DNS, NTP and DHCP; SSH on the login nodes |
+
+* **No routing.** IP forwarding stays off on the login nodes, and the head forwards only in
+  `gateway` mode, from the cluster network out. A laptop has no route to 10.10.0.0/24.
+* **DHCP** for laptops: 10.20.0.50–250, 4-hour leases, DNS and NTP from 10.20.0.1, and **no
+  default route**, so laptops keep using the venue Wi-Fi for the internet.
+* **DNS answers by network.** dnsmasq's `localise-queries` returns the address on the network the
+  question came in on: `portal` is 10.20.0.1 to a laptop and 10.10.0.1 to a node, and `login`
+  returns both login nodes' addresses on either side.
+* **Firewall.** Rules that trust cluster addresses are bound to the cluster interface
+  (`iifname`), so a laptop that spoofs a node address gets nothing. Login SSH is rate limited
+  per source address (`pihpc_ssh_rate`, 10 new connections a minute, burst 20). The head's
+  attendee interface accepts only web, DNS, NTP and DHCP, and its sshd allows only the admin
+  groups.
+* **Trust.** The head's certificate also names 10.20.0.1. Port 80 serves `/ca.crt` and
+  `/ssh_known_hosts` (the SSH host CA as an `@cert-authority` line), and redirects everything
+  else to HTTPS. Ansible writes a sign with both fingerprints to `secrets/booth-fingerprints.txt`
+  so attendees can check what they downloaded.
+
+Tested with network namespaces: a laptop gets a lease in the pool with no router option, names
+resolve per network, the head drops SSH, Slurm and NFS from the attendee side and from a spoofed
+node address, and one laptop is cut off after 21 quick SSH connections while nodes are not.
+
+### Addressing
 
 Every node gets static addressing through NetworkManager (`nmcli`). In `isolated` and `gateway` modes the head
 also serves provisioning DHCP (dnsmasq) with a reservation per inventory host, keyed on the hostname set in
@@ -75,8 +113,8 @@ Raspberry Pi Imager, so freshly flashed nodes come up at their final address bef
 
 | Layer              | Implementation                                                                 |
 |--------------------|--------------------------------------------------------------------------------|
-| Perimeter          | Compute and head services are reachable only on the cluster network. In `gateway` mode only SSH (login) and HTTPS (portal) are exposed. |
-| Host firewall      | nftables on every node with default-drop input and per-role service allow lists from the cluster subnet. |
+| Perimeter          | Compute and head services are reachable only on the cluster network. Attendees reach only SSH on the login nodes and HTTPS (portal), from their own network. In `gateway` mode the same two are exposed outside. |
+| Host firewall      | nftables on every node with default-drop input and per-role service allow lists from the cluster subnet, bound to the cluster interface. Per-source SSH rate limit on login nodes. |
 | SSH                | No root login; key/cert auth everywhere. Password + OTP only on login nodes. Compute nodes allow users only through `pam_slurm_adopt`. fail2ban on login nodes. Host keys are signed by the SSH host CA (no TOFU prompts). |
 | Auth transport     | Internal CA. LDAP StartTLS required by SSSD; portal HTTPS (nginx).             |
 | Slurm              | munge authentication; cgroup v2 confinement (cores + memory); `job_submit.lua` policy; accounting enforcement (`associations,limits,qos`). |

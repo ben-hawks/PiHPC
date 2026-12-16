@@ -25,9 +25,11 @@ COL = {
     "storage": ("#e8e2f6", "#6a4fb0"),
     "cable": ("#eeeeee", "#6b7280"),
     "console": ("#f6dde6", "#a33b63"),
+    "user": ("#d2f1ee", "#0f766e"),
     "keepclear": ("#ffffff", "#9ca3af"),
 }
-LEGEND = [("compute", "Pi boards"), ("network", "Network"), ("power", "Power"),
+LEGEND = [("compute", "Pi boards"), ("network", "Cluster network"), ("user", "Attendee network (blue cables)"),
+          ("power", "Power"),
           ("storage", "Storage"), ("console", "Console / demo"), ("cable", "Cables and tools")]
 
 
@@ -146,13 +148,14 @@ CASES = {
     "A": {"racks": [["nid0001", "nid0002", "nid0003", "login01"],
                     ["nid0004", "nid0005", "nid0006", "nid0007"],
                     ["nid0008", "nid0009", "nid0010", "nid0011"],
-                    ["nid0012", "nid0013", "nid0014", "(empty)"]],
-          "uplink": "core port 1"},
+                    ["nid0012", "nid0013", "nid0014", "login02"]],
+          "ports": ["ports 1-16: boards in stack order",
+                    "SFP 17 (RJ45 module): uplink to core port 1"]},
     "B": {"racks": [["nid0015", "nid0016", "nid0017", "nid0018"],
                     ["nid0019", "nid0020", "nid0021", "nid0022"],
                     ["nid0023", "nid0024", "nid0025", "nid0026"],
                     ["nid0027", "nid0028", "(hot spare)", "(hot spare)"]],
-          "uplink": "core port 2"},
+          "ports": ["ports 1-15: boards in stack order", "16: uplink to core port 2"]},
 }
 
 
@@ -196,14 +199,14 @@ def compute_case(letter, variant="stacks"):
         s.text(0.6 + 2 * RACK_L, y0 + RACK_D + 0.42, "power and HDMI plugs face the front · "
                "Ethernet leaves the top with 90° plugs", size=10, color="#374151")
     s.rect(PLATE.SW_X_IN, PLATE.SW_Y_IN, SW_L, SW_D, "network", "Cabinet switch", ["SG2218 (or TL-SG2218), 440 x 180 x 44 mm",
-           f"ports 1-15: nodes in {'stack' if variant == 'stacks' else 'rack'} order",
-           f"16: uplink to {c['uplink']}", "4 printed corner clamps"], num=3)
+           *c["ports"], "4 printed corner clamps"], num=3)
     for i, chg in enumerate(PLATE.CHG):
         s.rect(*chg, "power", f"Charger {i+1}",
                ["Anker 60 W", ["S1 + S2 low", "S2 high + S3", "S4"][i]], num=4 if i == 0 else None)
     s.rect(*PLATE.STRIP, "power", "Strip", ["6 outlet", "", "3 chargers", "+ switch", "", "2 free"], num=5)
-    s.rect(*PLATE.CABLE_WELL, "cable", "Cable well", ["strip's mains cord, coiled",
-           "3 m Cat6 uplink", "2 spare patch + 2 micro-USB"], num=6)
+    s.rect(*PLATE.CABLE_WELL, "cable", "Cable well", ["strip's mains cord, coiled", "3 m Cat6 uplink",
+           *(["2 blue 3 m: login01/02 → user switch"] if letter == "A" else []),
+           "2 spare patch + 2 micro-USB"], num=6)
     s.legend(0, CH + 2.0, ["compute", "network", "power", "cable"])
     return s
 
@@ -244,50 +247,65 @@ def compute_elevation():
 
 
 # ---------------------------------------------------------------- service case
-# Pelican 1535 Air interior 20.39 x 11.20 x 7.21 in: base 5.21, lid 2.00 (Pelican spec sheet)
-SW, SH = 20.39, 11.2
+# Pelican 1615 Air, same shell as the compute cases: interior 29.59 x 15.50, base 7.38, lid 2.00.
+# Layer 1 takes the bottom 5.2 in of the base, the lift-out tray the top 2.2 in.
+SW, SH = CW, CH
 
 
 def service_layer(n):
     s = Svg(SW, SH, top=1.3, bottom=2.4)
     if n == 1:
-        s.case(SW, SH, "Service case · layer 1 (bottom, 3 in foam)", "Pelican 1535 Air, pick-and-pluck foam")
-        s.circle(4.35, 4.35, 3.75, "power", "Extension cord", "25 ft, 14 AWG", num=1)
-        s.rect(0.6, 8.5, 11.5, 2.2, "power", "Power strip (service)", "head PSU · core switch · monitor PD", num=2)
-        s.rect(8.6, 0.6, 4.4, 3.6, "cable", "Cat6 3 m x5", "coiled, velcro", num=3)
-        s.rect(8.6, 4.4, 4.4, 3.8, "compute", "Spares box", ["3 Pi 3B (bagged)", "printed SD box (8)", "3 micro-USB"], num=4)
-        s.rect(13.4, 0.6, 6.4, 4.3, "console", "Gamepad 1", None, num=5)
-        s.rect(13.4, 5.1, 6.4, 4.3, "console", "Gamepad 2", None)
-        s.legend(0, SH + 2.0, ["compute", "power", "console", "cable"])
+        s.case(SW, SH, "Service case · layer 1 (bottom, 5 in)", "Pelican 1615 Air, pick-and-pluck foam")
+        s.circle(4.3, 4.3, 3.65, "power", "Extension cord", "25 ft, 14 AWG", num=1)
+        s.circle(12.1, 4.3, 3.65, "user", "Cat6 50 ft", "blue · 2 stacked", num=2)
+        s.circle(19.9, 4.3, 3.65, "user", "Cat6 50 ft", "blue · 2 stacked")
+        s.rect(24.0, 0.6, 5.0, 3.5, "console", "Gamepad 1", None, num=3)
+        s.rect(24.0, 4.4, 5.0, 3.5, "console", "Gamepad 2", None)
+        s.rect(0.6, 8.6, 11.5, 2.2, "power", "Power strip (service)", "head PSU · both switches · monitor PD", num=4)
+        s.rect(0.6, 11.2, 11.5, 3.7, "user", "Table kit", ["4 table switches TL-SG105", "4 x 5 V adapters",
+               "4 x USB-to-barrel cords (power bank)"], num=5)
+        s.rect(12.6, 8.6, 5.4, 6.3, "compute", "Spares box", ["1 Pi 3B (bagged)", "printed SD box (8)", "3 micro-USB"], num=6)
+        s.rect(18.4, 8.6, 5.2, 6.3, "user", "Table cables", ["16 x 2 m blue", "velcro bundles", "of 4"], num=7)
+        s.rect(24.0, 8.6, 5.0, 6.3, "user", "Loaner kit", ["4 USB-C Ethernet", "1 spare AX88179", "1 spare SFP", "module"], num=8)
+        s.legend(0, SH + 2.0, ["compute", "power", "user", "console"])
     elif n == 2:
-        s.case(SW, SH, "Service case · layer 2 (top tray, 2.2 in)", "lift out by the tabs to reach layer 1")
-        s.rect(0.6, 0.6, 7.8, 4.0, "compute", None, num=6)
+        s.case(SW, SH, "Service case · layer 2 (lift-out tray, 2.2 in)", "lift out by the tabs to reach layer 1")
+        s.rect(0.6, 0.6, 7.8, 4.0, "compute", None, num=9)
         s.text(4.5, 1.12, "Head module (one velcro plate)", size=11, weight="bold")
-        s.rect(0.9, 1.35, 4.6, 2.6, "compute", "head01", "Pi 4 in its case")
+        s.rect(0.9, 1.35, 4.6, 2.6, "compute", "head01", ["Pi 4 in its case", "+ USB-Eth (eth1)"])
         s.rect(5.75, 1.6, 2.56, 1.97, "storage", "SSD", "X9 1 TB")
-        s.rect(8.8, 0.6, 6.2, 4.0, "network", "Core switch", ["TL-SG108E", "1: cab A  2: cab B", "3: head01  4: laptop"], num=7)
-        s.rect(15.4, 0.6, 4.4, 1.9, "power", "Pi 4 PSU", "15 W USB-C", num=8)
-        s.rect(15.4, 2.7, 4.4, 1.9, "power", "USB-C PD 30 W", "for the monitor")
-        s.rect(0.6, 5.0, 11.0, 4.3, "console", "Keyboard", "compact USB", num=9)
-        s.rect(11.9, 5.0, 3.2, 5.6, "cable", "Pouch", ["HDMI x2", "micro-HDMI", "USB-Eth", "mouse", "router*"], num=10)
-        s.rect(15.4, 5.0, 4.4, 5.6, "cable", "Tool roll", ["screwdrivers", "power meter", "serial x2", "SD reader x2", "M2.5/M4 screws", "velcro"], num=11)
-        s.text(0.6, 10.3, "* travel router only for gateway or flat mode", size=10, anchor="start", color="#6b7280")
-        s.legend(0, SH + 2.0, ["compute", "network", "power", "storage", "console", "cable"])
+        s.rect(8.8, 0.6, 6.2, 4.0, "network", "Core switch", ["TL-SG108E · grey cables", "1 cab A  2 cab B  3 head01",
+               "4 admin laptop  5 spare"], num=10)
+        s.rect(15.4, 0.6, 6.2, 4.0, "user", "User switch", ["TL-SG108 · blue cables", "1 head01  2 login01",
+               "3 login02  4-7 tables"], num=11)
+        s.rect(22.0, 0.6, 3.5, 4.0, "power", "Pi 4 PSU", "15 W USB-C", num=12)
+        s.rect(25.8, 0.6, 3.2, 4.0, "power", "PD 30 W", "monitor")
+        s.rect(0.6, 5.0, 11.0, 4.3, "console", "Keyboard", "compact USB", num=13)
+        s.rect(11.9, 5.0, 3.2, 5.6, "cable", "Pouch", ["HDMI x2", "micro-HDMI", "mouse", "router*"], num=14)
+        s.rect(15.4, 5.0, 4.4, 5.6, "cable", "Tool roll", ["screwdrivers", "power meter", "serial x2", "SD reader x2",
+               "screws, velcro", "gaffer tape"], num=15)
+        s.rect(20.2, 5.0, 8.8, 4.3, "cable", "Cat6 3 m", ["5 grey: cab A, cab B, head01,", "admin laptop, spare",
+               "1 blue: head01 → user switch"], num=16)
+        s.rect(0.6, 9.7, 11.0, 5.2, "cable", "Sign folder", ["quick-start cards, one per seat",
+               "fingerprint sign (print before you go)", "table numbers 1-4"], num=17)
+        s.rect(11.9, 11.0, 17.1, 3.9, "keepclear", "Free", "room for a spare monitor or a laptop", dash=True)
+        s.text(20.2, 10.4, "* travel router only for gateway or flat mode", size=10, anchor="start", color="#6b7280")
+        s.legend(0, SH + 2.0, ["compute", "network", "user", "power", "storage", "console", "cable"])
     else:
         s.case(SW, SH, "Service case · lid (2.0 in)", "monitor rides in the lid foam")
-        s.rect(3.05, 1.46, 14.04, 8.28, "console", "Portable monitor", ["MSI PRO MP165 E6, 14.04 x 8.28 x 0.55 in",
-               "in its sleeve, screen faces the lid"], num=12)
-        s.rect(0.4, 0.4, 2.2, 10.4, "cable", None, dash=True)
-        s.text(1.5, 5.6, "cards", size=11, color="#6b7280")
+        s.rect(7.75, 3.6, 14.04, 8.28, "console", "Portable monitor", ["MSI PRO MP165 E6, 14.04 x 8.28 x 0.55 in",
+               "in its sleeve, screen faces the lid"], num=18)
+        s.rect(0.4, 0.4, 2.2, 14.7, "cable", None, dash=True)
+        s.text(1.5, 7.8, "cards", size=11, color="#6b7280")
         s.legend(0, SH + 2.0, ["console", "cable"])
     return s
 
 
 # ---------------------------------------------------------------- booth layout
 def booth():
-    w, h = 30.0, 15.0
+    w, h = 30.0, 19.2
     s = Svg(w, h, top=1.0)
-    s.text(0, -0.45, "At the booth: power and network", size=17, anchor="start", weight="bold")
+    s.text(0, -0.45, "At the booth: power and the two networks", size=17, anchor="start", weight="bold")
 
     def box(x, y, bw, bh, kind, title, lines):
         s.rect(x, y, bw, bh, kind, title, lines)
@@ -299,34 +317,52 @@ def booth():
         if label:
             s.text(lx, ly, label, size=10, color=color, weight="bold")
 
-    orange, green, purple = "#b5651d", "#2e7d43", "#a33b63"
-    box(0.3, 6.0, 3.6, 2.6, "power", "Wall", ["one 15 A", "outlet"])
-    box(5.0, 6.0, 4.2, 2.6, "power", "Extension", ["25 ft cord", "3 outlets"])
-    box(12.0, 0.3, 8.0, 4.4, "compute", "Compute case A", ["15 boards, strip + switch inside", "login01 = stack 1, layer 4"])
-    box(12.0, 10.0, 8.0, 4.4, "compute", "Compute case B", ["14 boards + 2 hot spares", "strip + switch inside"])
-    box(12.0, 5.3, 8.0, 4.1, "network", "Service case", ["head01, core switch, monitor", "own power strip"])
-    box(23.0, 0.3, 6.6, 3.4, "console", "Kiosk monitor", ["SPH / PiBrot demos", "+ 2 gamepads"])
-    box(23.0, 5.6, 6.6, 3.4, "cable", "Admin laptop", ["core switch port 4", "ssh / portal"])
-    box(23.0, 10.4, 6.6, 3.4, "cable", "Venue network", ["only in gateway mode:", "head USB-Ethernet"])
-    wire([(3.9, 7.3), (5.0, 7.3)], orange)
-    wire([(9.2, 6.8), (10.6, 6.8), (10.6, 2.5), (12.0, 2.5)], orange, label="mains", lx=10.0, ly=4.2)
-    wire([(9.2, 7.3), (12.0, 7.3)], orange)
-    wire([(9.2, 7.8), (10.6, 7.8), (10.6, 12.2), (12.0, 12.2)], orange)
-    wire([(16.0, 4.7), (16.0, 5.3)], green, label="3 m, port 16 → 1", lx=18.0, ly=5.1)
-    wire([(16.0, 10.0), (16.0, 9.4)], green, label="3 m, port 16 → 2", lx=18.0, ly=9.85)
-    wire([(20.0, 7.3), (23.0, 7.3)], green, label="3 m", lx=21.5, ly=7.1)
-    wire([(20.0, 2.0), (23.0, 2.0)], purple, label="HDMI 1 m", lx=21.5, ly=1.8)
-    wire([(20.0, 8.6), (21.4, 8.6), (21.4, 12.1), (23.0, 12.1)], green, dash=True)
-    notes = [("Isolated mode (default): nothing", False), ("connects to the venue.", False),
-             ("Peak draw about 170 W in all:", False), ("one ordinary outlet is plenty.", False),
-             ("Run with the lids open:", True), ("the stack fans need the airflow.", True)]
+    orange, green, blue, purple = "#b5651d", "#2e7d43", "#0f766e", "#a33b63"
+    box(0.3, 5.6, 3.4, 2.4, "power", "Wall", ["one 15 A", "outlet"])
+    box(4.4, 5.6, 4.2, 2.4, "power", "Extension", ["25 ft cord", "3 outlets"])
+    box(11.0, 0.3, 8.0, 4.0, "compute", "Compute case A", ["16 boards, strip + switch inside",
+        "login01 = stack 1, layer 4", "login02 = stack 4, layer 4"])
+    box(11.0, 5.0, 8.0, 4.0, "network", "Service case", ["head01, core + user switch,", "monitor, own power strip"])
+    box(11.0, 9.7, 8.0, 4.0, "compute", "Compute case B", ["14 boards + 2 hot spares", "strip + switch inside"])
+    box(22.5, 0.3, 7.1, 2.8, "console", "Kiosk monitor", ["SPH / PiBrot demos", "+ 2 gamepads"])
+    box(22.5, 3.8, 7.1, 2.8, "cable", "Admin laptop", ["core switch port 4", "ssh / portal"])
+    box(22.5, 7.2, 7.1, 2.6, "cable", "Venue network", ["only in gateway mode"])
+    box(22.5, 10.7, 7.1, 3.0, "user", "User switch", ["TL-SG108, in front of", "the service case"])
+    # mains
+    wire([(3.7, 6.8), (4.4, 6.8)], orange)
+    wire([(8.6, 6.2), (10.0, 6.2), (10.0, 2.0), (11.0, 2.0)], orange, label="mains", lx=9.3, ly=4.0)
+    wire([(8.6, 6.8), (11.0, 6.8)], orange)
+    wire([(8.6, 7.4), (10.0, 7.4), (10.0, 11.8), (11.0, 11.8)], orange)
+    # cluster network (grey cables)
+    wire([(15.0, 4.3), (15.0, 5.0)], green, label="SFP 17 → core 1", lx=17.1, ly=4.8)
+    wire([(15.0, 9.7), (15.0, 9.0)], green, label="port 16 → core 2", lx=17.1, ly=9.5)
+    wire([(19.0, 5.6), (22.5, 5.6)], green, label="core 4", lx=20.7, ly=5.4)
+    wire([(19.0, 7.6), (22.5, 7.6)], green, dash=True)
+    wire([(19.0, 1.4), (22.5, 1.4)], purple, label="HDMI 1 m", lx=20.7, ly=1.2)
+    # attendee network (blue cables)
+    wire([(19.0, 3.2), (21.4, 3.2), (21.4, 11.6), (22.5, 11.6)], blue)
+    s.text(20.3, 2.95, "login01 + 02", size=10, color=blue, weight="bold")
+    wire([(19.0, 8.6), (20.4, 8.6), (20.4, 12.8), (22.5, 12.8)], blue, label="head01 eth1", lx=21.45, ly=13.4)
+    tables = [0.3, 7.7, 15.1, 22.5]
+    wire([(26.0, 13.7), (26.0, 14.9), (3.85, 14.9), (3.85, 15.7)], blue)
+    for tx in tables[1:]:
+        wire([(tx + 3.55, 14.9), (tx + 3.55, 15.7)], blue)
+    s.text(13.0, 14.7, "50 ft blue runs to the tables, taped down", size=11, color=blue, weight="bold")
+    for i, tx in enumerate(tables):
+        box(tx, 15.7, 7.1, 3.2, "user", f"Table {i+1}", ["TL-SG105: 1 uplink + 4 seats",
+            "laptops: Wi-Fi stays on", "for the internet"])
+    notes = [("Two networks, never joined:", True), ("green = cluster (core switch),", False),
+             ("blue = attendees (user switch).", False), ("No cable between the two switches.", True),
+             ("No venue network needed.", False), ("Peak draw about 180 W.", False),
+             ("Run with the lids open.", True)]
     for i, (t, bold) in enumerate(notes):
-        s.text(0.3, 9.6 + i * 0.5, t, size=12, anchor="start", weight="bold" if bold else "normal")
-    s.text(0.3, 13.0, "Lines: ", size=11, anchor="start", color="#374151")
-    s.text(1.4, 13.0, "mains", size=11, anchor="start", color=orange, weight="bold")
-    s.text(2.7, 13.0, "Ethernet", size=11, anchor="start", color=green, weight="bold")
-    s.text(4.5, 13.0, "HDMI", size=11, anchor="start", color=purple, weight="bold")
-    s.text(0.3, 13.5, "dashed = optional", size=11, anchor="start", color="#374151")
+        s.text(0.3, 9.4 + i * 0.5, t, size=12, anchor="start", weight="bold" if bold else "normal")
+    s.text(0.3, 13.2, "Lines: ", size=11, anchor="start", color="#374151")
+    s.text(1.4, 13.2, "mains", size=11, anchor="start", color=orange, weight="bold")
+    s.text(2.7, 13.2, "cluster", size=11, anchor="start", color=green, weight="bold")
+    s.text(4.2, 13.2, "attendee", size=11, anchor="start", color=blue, weight="bold")
+    s.text(6.0, 13.2, "HDMI", size=11, anchor="start", color=purple, weight="bold")
+    s.text(0.3, 13.7, "dashed = optional", size=11, anchor="start", color="#374151")
     return s
 
 
@@ -341,8 +377,7 @@ body { font-family: Helvetica, Arial, sans-serif; color: #1f2933; margin: 0; }
 h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 13px; margin: 10px 0 4px; text-transform: uppercase;
      letter-spacing: .04em; color: #4b5563; }
 .fig img { width: 100%; display: block; margin-bottom: 6px; }
-.fig.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; align-content: start; }
-.fig.grid h1, .fig.grid .tag { grid-column: 1 / -1; }
+.fig.two img { height: 3.45in; width: auto; max-width: 100%; margin: 0 auto 6px; }
 ol, ul { margin: 0; padding-left: 18px; font-size: 11.5px; line-height: 1.38; }
 ul.check { list-style: none; padding-left: 0; } ul.check li::before { content: "\\2610  "; }
 .tag { font-size: 11px; color: #4b5563; }
@@ -350,75 +385,108 @@ ul.check { list-style: none; padding-left: 0; } ul.check li::before { content: "
 """
 
 
-def card(title, tag, figs, contents, setup, repack, warn, grid=False):
+def card(title, tag, figs, contents, setup, repack, warn, cls=""):
     imgs = "".join(f'<img src="{f}" alt="">' for f in figs)
     li = lambda xs: "".join(f"<li>{esc(x)}</li>" for x in xs)
-    return (f'<section class="card"><div class="fig{' grid' if grid else ''}"><h1>{esc(title)}</h1><div class="tag">{esc(tag)}</div>'
+    rp = f'<h2>Repack</h2><ol>{li(repack)}</ol>' if repack else ""
+    return (f'<section class="card"><div class="fig {cls}"><h1>{esc(title)}</h1><div class="tag">{esc(tag)}</div>'
             f'{imgs}</div><div><h2>Contents (numbers on the drawing)</h2><ul class="check">{li(contents)}</ul>'
-            f'<h2>Unpack and set up</h2><ol>{li(setup)}</ol><h2>Repack</h2><ol>{li(repack)}</ol>'
+            f'<h2>Unpack and set up</h2><ol>{li(setup)}</ol>{rp}'
             f'<div class="warn">{esc(warn)}</div></div></section>')
 
 
 def cards_html():
-    a_contents = ["1  Mounting plate (stays bolted in)", "2  4 stacks on printed bases: login01 + nid0001-nid0014",
-                  "3  Cabinet switch TL-SG2218", "4  3 USB chargers", "5  Power strip",
-                  "6  Cable well: mains cord, 3 m uplink, spares"]
+    a_contents = ["1  Mounting plate (stays bolted in)",
+                  "2  4 stacks on printed bases: nid0001-nid0014, login01, login02",
+                  "3  Cabinet switch TL-SG2218 + RJ45 SFP module in slot 17", "4  3 USB chargers",
+                  "5  Power strip", "6  Cable well: mains cord, 3 m uplink, 2 blue 3 m, spares"]
     b_contents = ["1  Mounting plate (stays bolted in)", "2  4 stacks on printed bases: nid0015-nid0028 + 2 hot spares",
                   "3  Cabinet switch TL-SG2218", "4  3 USB chargers", "5  Power strip",
                   "6  Cable well: mains cord, 3 m uplink, spares"]
-    compute_setup = ["Lay the case flat, latches toward you, and open the lid fully.",
-                     "Check each stack strap is tight and every cable is still seated.",
-                     "Take the mains cord and the 3 m uplink out of the cable well.",
-                     "Plug the uplink into switch port 16, other end to the core switch "
-                     "(case A: port 1, case B: port 2).",
-                     "Leave the strip switched off. Plug its cord into the extension.",
-                     "Wait until the service case is up (head01 first), then switch this strip on.",
-                     "Check every node shows a green ACT flash and a lit switch port."]
+
+    def compute_setup(letter):
+        up = ("Plug the grey uplink into the SFP module in slot 17, other end to core switch port 1."
+              if letter == "A" else "Plug the grey uplink into switch port 16, other end to core switch port 2.")
+        steps = ["Lay the case flat, latches toward you, and open the lid fully.",
+                 "Check each stack strap is tight and every cable is still seated.",
+                 "Take the mains cord and the cables out of the cable well.", up]
+        if letter == "A":
+            steps.append("Blue cables: login01's and login02's USB-Ethernet adapters (layer 4 of stacks 1 and 4) "
+                         "to user switch ports 2 and 3.")
+        steps += ["Leave the strip switched off. Plug its cord into the extension.",
+                  "Wait until the service case is up (head01 first), then switch this strip on.",
+                  "Check every node shows a green ACT flash and a lit switch port."]
+        return steps
     compute_repack = ["From the admin laptop: scontrol update nodename=ALL state=down reason=packing, "
                       "then sudo poweroff on every node (or: ansible all -b -m community.general.shutdown).",
                       "Wait 30 s after the last green light stops, then switch the strip off.",
-                      "Unplug the uplink and coil it with the mains cord into the cable well.",
+                      "Unplug the cables and coil them with the mains cord into the cable well.",
                       "Tick the contents list; close the lid; lock both latches."]
-    svc_contents = ["1  Extension cord 25 ft", "2  Service power strip", "3  5 Cat6 3 m cables",
-                    "4  Spares box: 3 Pi 3B, 4 SD, 3 cables", "5  2 gamepads",
-                    "6  Head module: head01 + SSD", "7  Core switch TL-SG108E", "8  Pi 4 PSU and USB-C PD charger (monitor)",
-                    "9  Keyboard", "10  Cable pouch: HDMI, adapters, mouse", "11  Tool roll",
-                    "12  Portable monitor (lid)"]
-    svc_setup = ["Open the case, take the monitor from the lid and the top tray out.",
-                 "Run the extension cord to the wall; plug in the three strips (A, B, service).",
-                 "Service strip: Pi 4 PSU, core switch, USB-C PD charger for the monitor.",
-                 "Core switch: 1 cab A, 2 cab B, 3 head01, 4 admin laptop.",
-                 "Power head01 first. Wait about 2 minutes: LDAP, NFS and Slurm must be up.",
-                 "Then switch on the compute strips (A, then B).",
-                 "Monitor and gamepads to login01 (stack 1, layer 4, case A) for the kiosk.",
-                 "Check from the laptop: sinfo shows nodes idle; the portal loads at https://portal."]
-    svc_repack = ["Power down compute cases first, head01 last (sudo poweroff).",
-                  "Layer 1: cord, strip, Cat6, spares box, gamepads.",
-                  "Layer 2 tray: head module, core switch, PSUs, keyboard, pouch, tool roll.",
-                  "Monitor in its sleeve in the lid; tick the list; latch; this case is carry-on."]
-    out = [card("Compute case A", "Pelican 1615 Air · checked bag, about 35 lb packed",
-                ["compute-case-a.svg", "compute-case-elevation.svg"], a_contents, compute_setup,
+    tray_contents = ["9  Head module: head01, SSD, USB-Ethernet (eth1)", "10  Core switch TL-SG108E (grey)",
+                     "11  User switch TL-SG108 (blue)", "12  Pi 4 PSU and USB-C PD charger (monitor)",
+                     "13  Keyboard", "14  Cable pouch: HDMI, mouse", "15  Tool roll, gaffer tape",
+                     "16  Cat6 3 m: 5 grey, 1 blue", "17  Sign folder: quick-start cards, fingerprint sign",
+                     "18  Portable monitor (lid)"]
+    tray_setup = ["Open the case, take the monitor from the lid and the tray out.",
+                  "Put the head module back on the tray (it travelled in your carry-on).",
+                  "Run the extension cord to the wall; plug in the three strips (A, B, service).",
+                  "Service strip: Pi 4 PSU, core switch, user switch, USB-C PD charger for the monitor.",
+                  "Core switch (grey): 1 cab A, 2 cab B, 3 head01, 4 admin laptop.",
+                  "User switch (blue): 1 head01's USB-Ethernet; 2-3 login01/02 from case A; 4-7 tables.",
+                  "Power head01 first. Wait about 2 minutes: LDAP, NFS and Slurm must be up.",
+                  "Then switch on the compute strips (A, then B).",
+                  "Monitor and gamepads to login01 (stack 1, layer 4, case A) for the kiosk.",
+                  "Check from the admin laptop: sinfo shows nodes idle; https://portal loads."]
+    tray_repack = ["Power down compute cases first, head01 last (sudo poweroff).",
+                   "Layer 1 first (other card), then the tray: switches, PSUs, keyboard, pouch, tool roll, "
+                   "3 m cables, sign folder.",
+                   "Head module off the tray and into your carry-on.",
+                   "Monitor in its sleeve in the lid; tick the list; latch."]
+    l1_contents = ["1  Extension cord 25 ft", "2  4 blue Cat6 50 ft (2 coils of 2)", "3  2 gamepads",
+                   "4  Service power strip", "5  Table kit: 4 TL-SG105, adapters, USB barrel cords",
+                   "6  Spares box: 1 Pi 3B, SD cards, micro-USB", "7  16 blue 2 m table cables",
+                   "8  Loaner kit: 4 USB-C Ethernet, spare AX88179, spare SFP module"]
+    l1_setup = ["Tape the fingerprint sign to the front of the service case.",
+                "One table switch per table, in the middle; power it from a table outlet "
+                "or a USB power bank with the barrel cord.",
+                "Run a 50 ft blue cable from each table switch to user switch ports 4-7. "
+                "Tape it down across walkways.",
+                "Four blue 2 m cables per table, one per seat; a quick-start card at every seat.",
+                "Loaner USB-C Ethernet adapters for laptops without a port: note who has them.",
+                "Test one seat: a laptop gets 10.20.0.x, https://portal loads, ssh login works."]
+    l1_repack = ["Collect loaner adapters and count them.",
+                 "Coil the 50 ft runs over-under, two per coil, velcro.",
+                 "Pack in the numbered spots; the tray goes on top."]
+    out = [card("Compute case A", "Pelican 1615 Air · checked bag, about 36 lb packed",
+                ["compute-case-a.svg", "compute-case-elevation.svg"], a_contents, compute_setup("A"),
                 compute_repack, "Never power a case with the lid closed. Pack only after every node has "
-                "shut down: pulling power corrupts SD cards."),
-           card("Compute case B", "Pelican 1615 Air · checked bag, about 35 lb packed",
-                ["compute-case-b.svg", "compute-case-elevation.svg"], b_contents, compute_setup,
+                "shut down: pulling power corrupts SD cards. If the SFP module shows no link, plug "
+                "login02's grey cable into core port 5 instead and move the uplink to port 16."),
+           card("Compute case B", "Pelican 1615 Air · checked bag, about 36 lb packed",
+                ["compute-case-b.svg", "compute-case-elevation.svg"], b_contents, compute_setup("B"),
                 compute_repack, "Hot spares in stack 4 are flashed and labelled but not in the inventory. "
                 "To swap one in, move the failed board's SD card into it (the card holds its identity)."),
-           card("Service case", "Pelican 1535 Air · carry-on, about 22 lb packed",
-                ["service-case-layer1.svg", "service-case-layer2.svg", "service-case-lid.svg"],
-                svc_contents, svc_setup, svc_repack, "head01 holds every account, home directory and the "
-                "cluster CA. It goes in the cabin with you, never in a checked bag.", grid=True),
-           card("Booth layout", "power and network at a glance", ["booth-layout.svg"],
+           card("Service case · tray and lid", "Pelican 1615 Air · checked bag, about 40 lb packed",
+                ["service-case-lid.svg", "service-case-layer2.svg"],
+                tray_contents, tray_setup, tray_repack, "head01 holds every account, home directory and the "
+                "cluster CA. The head module comes off the tray and travels in your carry-on, "
+                "never in a checked bag.", cls="two"),
+           card("Service case · layer 1 and tables", "under the tray: the attendee network",
+                ["service-case-layer1.svg"], l1_contents, l1_setup, l1_repack,
+                "The user switch and the core switch never connect to each other. Blue cables go only "
+                "to the user switch, grey only to the core switch."),
+           card("Booth layout", "power and the two networks at a glance", ["booth-layout.svg"],
                 ["One wall outlet, one extension cord, three strips",
-                 "Each compute case uplinks to the core switch",
-                 "Kiosk monitor on login01",
-                 "Admin laptop on core port 4"],
-                ["Service case first, then compute cases.",
+                 "Each compute case uplinks to the core switch (grey)",
+                 "head01, login01 and login02 also join the user switch (blue)",
+                 "Four tables, each with its own switch on a 50 ft run",
+                 "Kiosk monitor on login01; admin laptop on core port 4"],
+                ["Service case first, then compute cases, then the tables.",
                  "Power-on order: head01, then case A, then case B.",
                  "Shut-down order: case B, case A, head01."],
                 ["Every cable back where it came from; tick each case's list."],
-                "Isolated mode needs no venue network at all. Only plug into venue Ethernet in gateway mode, "
-                "through the head's USB-Ethernet adapter.")]
+                "Isolated mode needs no venue network at all. Attendee laptops keep Wi-Fi for the "
+                "internet; the cluster gives them no route out.")]
     return ("<!doctype html><html><head><meta charset='utf-8'><title>PiHPC case cards</title>"
             f"<style>{CARD_CSS}</style></head><body>{''.join(out)}</body></html>")
 

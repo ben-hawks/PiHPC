@@ -44,7 +44,10 @@
     that:
       - inventory_hostname in groups['head'] or inventory_hostname in groups['login']
       - pihpc_head_user_ip | length > 0
-    fail_msg: "pihpc_user_ip goes on the head and the login nodes only, and the head needs one too"
+      - pihpc_network_mode != 'gateway' or pihpc_gateway_uplink_iface != pihpc_user_iface
+    fail_msg: >-
+      pihpc_user_ip goes on the head and the login nodes only, and the head needs one too.
+      In gateway mode the venue uplink needs its own interface, not the attendee one.
   when: pihpc_user_ip is defined
 
 - name: Attendee network connection (USB Ethernet adapter)
