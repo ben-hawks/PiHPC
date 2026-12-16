@@ -1,0 +1,16 @@
+---
+- name: Restart ttportal
+  ansible.builtin.systemd:
+    name: ttportal
+    state: restarted
+    daemon_reload: true
+
+- name: Reload nginx for the portal
+  ansible.builtin.systemd:
+    name: nginx
+    state: reloaded
+
+- name: Reload sshd for MFA sync
+  ansible.builtin.systemd:
+    name: ssh
+    state: reloaded

@@ -30,3 +30,10 @@ AuthenticationMethods publickey hostbased
 AuthorizedKeysFile none
 Match User {{ tt_admin_user }}
     AuthorizedKeysFile .ssh/authorized_keys
+{% if inventory_hostname in groups['login'] and inventory_hostname not in groups['head'] %}
+# The head pushes the MFA secrets file as root with one forced-command key
+Match User root Address {{ tt_head_ip }}
+    PermitRootLogin forced-commands-only
+    AuthorizedKeysFile /etc/ssh/tt_oath_sync_keys
+    AuthenticationMethods publickey
+{% endif %}

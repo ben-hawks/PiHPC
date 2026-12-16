@@ -1,0 +1,4 @@
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endmacro %}
+{% macro job_badge(state) %}<span class="badge s-{{ state|job_class }}">{{ state|lower }}</span>{% endmacro %}
+{% macro node_badge(n) %}<span class="badge s-{{ n.state_cat|node_class }}">{{ n.state }}</span>{% endmacro %}
+{% macro ts(v) %}{% if v %}<time data-ts="{{ v }}">{{ v|fmt_ts }}</time>{% endif %}{% endmacro %}

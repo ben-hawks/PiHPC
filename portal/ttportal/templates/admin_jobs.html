@@ -1,0 +1,43 @@
+{% extends "admin_base.html" %}
+{% from "macros.html" import csrf, job_badge, ts with context %}
+{% block title %}Jobs{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Jobs</h1><div class="muted">{{ jobs|length }} job{{ 's' if jobs|length != 1 }} in the queue{% if f_user or f_state %} (filtered){% endif %}</div></div>
+  <form method="get" class="inline">
+    <label>User <input type="text" name="user" value="{{ f_user }}" size="10"></label>
+    <label>State <select name="state"><option value="">any</option>{% for s in ['RUNNING','PENDING','SUSPENDED','COMPLETING'] %}<option {{ 'selected' if f_state == s }}>{{ s }}</option>{% endfor %}</select></label>
+    <button class="secondary">Filter</button>
+  </form>
+</div>
+<section class="panel">
+  <div class="table-wrap"><table>
+    <thead><tr><th>Job ID</th><th>User</th><th>Account</th><th>Name</th><th>Partition</th><th>QOS</th><th>State</th><th class="num">Nodes</th><th class="num">Elapsed</th><th class="num">Limit</th><th>Nodelist (reason)</th><th>Action</th></tr></thead>
+    <tbody>
+    {% for j in jobs %}
+      <tr>
+        <td class="mono">{{ j.id }}</td><td class="mono"><a href="{{ url_for('admin_user', user=j.user) }}">{{ j.user }}</a></td><td class="mono">{{ j.account }}</td><td>{{ j.name }}</td>
+        <td>{{ j.partition }}</td><td>{{ j.qos }}</td><td>{{ job_badge(j.state) }}</td><td class="num">{{ j.node_count }}</td>
+        <td class="num mono">{{ j.elapsed_str }}</td><td class="num mono">{{ j.time_limit }}</td>
+        <td class="mono small">{% if j.state == 'PENDING' %}{{ '(' ~ j.reason ~ ')' if j.reason }}{% else %}{{ j.nodes }}{% endif %}</td>
+        <td><form method="post" class="inline" data-confirm="Apply this action to job {{ j.id }}?">{{ csrf() }}<input type="hidden" name="job_id" value="{{ j.id }}">
+          <select name="action" data-qos-toggle aria-label="Action for job {{ j.id }}">
+            <option value="cancel">cancel</option><option value="hold">hold</option><option value="release">release</option><option value="requeue">requeue</option><option value="qos">change QOS…</option>
+          </select>
+          <select name="qos" class="hidden" aria-label="New QOS">{% for q in qos %}<option {{ 'selected' if q.name == j.qos }}>{{ q.name }}</option>{% endfor %}</select>
+          <button class="small">Apply</button>
+        </form></td>
+      </tr>
+    {% else %}<tr><td colspan="12" class="empty">No jobs.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+<section class="panel">
+  <h2>Recently finished</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Job ID</th><th>User</th><th>Account</th><th>Name</th><th>State</th><th>Exit</th><th class="num">Elapsed</th><th>Ended</th></tr></thead>
+    <tbody>{% for j in history %}<tr><td class="mono">{{ j.id }}</td><td class="mono">{{ j.user }}</td><td class="mono">{{ j.account }}</td><td>{{ j.name }}</td><td>{{ job_badge(j.state) }}</td><td class="mono">{{ j.exit_code }}</td><td class="num mono">{{ j.elapsed_str }}</td><td class="nowrap">{{ ts(j.end_time) }}</td></tr>
+    {% else %}<tr><td colspan="8" class="empty">No finished jobs in the accounting window.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}

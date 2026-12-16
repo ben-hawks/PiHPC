@@ -1,0 +1,4 @@
+---
+tt_portal_port: 8080                      # waitress, 127.0.0.1 only; nginx terminates TLS
+tt_portal_public_job_details: false       # anonymous visitors see the queue without names
+tt_portal_lib: /usr/local/lib/tinytitan/portal

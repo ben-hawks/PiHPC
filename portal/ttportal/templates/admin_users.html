@@ -1,0 +1,42 @@
+{% extends "admin_base.html" %}
+{% from "macros.html" import csrf with context %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Users</h1><div class="muted">{{ users|length }} account{{ 's' if users|length != 1 }}{% if q %} matching “{{ q }}”{% endif %}</div></div>
+  <form method="get" class="inline" role="search"><label>Search <input type="search" name="q" value="{{ q }}" placeholder="name, username, email"></label><button class="secondary">Search</button></form>
+</div>
+<div class="grid two">
+<section class="panel">
+  <h2>Accounts</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Username</th><th>Name</th><th class="num">UID</th><th>Default project</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for u in users %}
+      <tr>
+        <td class="mono"><a href="{{ url_for('admin_user', user=u.uid) }}">{{ u.uid }}</a>{% if u.uid in admins %} <span class="tag">admin</span>{% endif %}</td>
+        <td>{{ u.name }}</td><td class="num mono">{{ u.uidNumber }}</td><td class="mono">{{ u.default_project or '—' }}</td>
+        <td>{% if u.locked %}<span class="badge s-bad">locked</span>{% else %}<span class="badge s-ok">active</span>{% endif %}</td>
+      </tr>
+    {% else %}<tr><td colspan="5" class="empty">No users found.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+<section class="panel">
+  <h2>Create user</h2>
+  <form method="post" class="stack">{{ csrf() }}
+    <label>Username <span class="hint">lower case, 2–32 chars: ^[a-z][a-z0-9_-]{1,31}$</span><input type="text" name="username" required pattern="[a-z][a-z0-9_\-]{1,31}" autocapitalize="none" spellcheck="false"></label>
+    <label>Full name <input type="text" name="name" maxlength="64"></label>
+    <label>Email <input type="email" name="email" maxlength="200"></label>
+    <label>Initial password <span class="hint">Leave empty to generate one (shown once).</span><input type="password" name="password" autocomplete="new-password"></label>
+    <label>Default project
+      <select name="project"><option value="">— none —</option>{% for p in projects %}<option value="{{ p.cn }}">{{ p.cn }} · {{ p.description }}</option>{% endfor %}</select>
+    </label>
+    <label class="check"><input type="checkbox" name="must_change"> Require password change at first login</label>
+    <label class="check"><input type="checkbox" name="admin"> Cluster administrator (member of the admin group)</label>
+    <button type="submit">Create user</button>
+    <p class="small muted">Creates the LDAP account and private group, <code>$HOME</code> (from <code>/etc/skel</code>) and <code>$SCRATCH</code> with mode 0700, and the Slurm association for the project.</p>
+  </form>
+</section>
+</div>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}One-time password{% endblock %}
+{% block content %}
+<div class="login-box">
+  <section class="panel">
+    <h1>One-time password</h1>
+    <p class="muted">Enter the 6-digit code from your authenticator app for <strong>{{ username }}</strong>.</p>
+    <form method="post" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>One-time password <input class="otp" type="text" name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus></label>
+      <button type="submit">Verify</button>
+    </form>
+  </section>
+  <p class="small"><a href="{{ url_for('login') }}">Start over</a></p>
+</div>
+{% endblock %}

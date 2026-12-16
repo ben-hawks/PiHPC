@@ -1,0 +1,1440 @@
+#!/usr/bin/python3 -I
+"""tt-admin -- Tiny Titan privileged account/job helper (runs as root).
+
+Usage:
+    tt-admin <subcommand> [--caller USER] [--json-args JSON | --json-args -]
+
+Prints exactly one JSON object on stdout. Exit status 0 on success; non-zero
+with {"error": "..."} on failure (2 = invalid arguments, 3 = permission
+denied, 1 = operation failed).
+
+``--json-args -`` reads the JSON arguments from stdin so that secrets
+(passwords, OTP codes) never appear in a process listing or in sudo's log.
+
+Identity: when run through sudo by the portal service user, ``--caller`` names
+the portal user the request is on behalf of. When run through sudo by anyone
+else, the caller is always SUDO_USER (``--caller`` is ignored unless equal).
+When run directly as root, the caller defaults to "root" and is trusted.
+
+Authorization is enforced here, not only in the portal:
+  * admin-only subcommands re-check membership of the LDAP admin group;
+  * self-service subcommands check that the caller is the target user;
+  * ssh-sign and self password changes re-verify the user's credentials;
+  * only accounts/groups inside the managed UID/GID ranges can be changed,
+    and names/ids present in the local /etc/passwd or /etc/group are refused.
+
+Every state-changing call is appended to the audit log as one JSON line.
+See TinySetup/docs/ARCHITECTURE.md section 7.
+"""
+
+import base64
+import datetime
+import fcntl
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import shutil
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.parse
+
+CLUSTER_JSON = "/etc/tinytitan/cluster.json"
+LDAP_SECRET = "/etc/tinytitan/ldap-admin.secret"
+AUDIT_LOG = "/var/log/tinytitan/audit.log"
+STATE_DIR = "/var/lib/tinytitan"
+LOCK_FILE = "/run/lock/tinytitan-admin.lock"
+SKEL = "/etc/skel"
+DEFAULT_PORTAL_USER = "ttportal"
+
+PATH_ENV = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+RE_NAME = re.compile(r"^[a-z][a-z0-9_-]{1,31}$")
+RE_JOBID = re.compile(r"^[0-9]{1,10}(_[0-9]{1,10}|\+[0-9]{1,4})?$")
+RE_NODE = re.compile(r"^[a-z][a-z0-9-]{0,62}$")
+RE_QOS = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
+RE_REASON = re.compile(r"^[A-Za-z0-9 _.,:()/#@+-]{1,120}$")
+RE_EMAIL = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$")
+RE_OTP = re.compile(r"^[0-9]{6}$")
+RE_DESC = re.compile(r"^[^\x00-\x1f\x7f]{0,200}$")
+RE_FULLNAME = re.compile(r"^[^\x00-\x1f\x7f:,=+<>#;\\\"]{1,64}$")
+SSH_KEY_TYPES = ("ssh-ed25519", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384",
+                 "ecdsa-sha2-nistp521", "ssh-rsa", "sk-ssh-ed25519@openssh.com",
+                 "sk-ecdsa-sha2-nistp256@openssh.com")
+REDACT = ("password", "old_password", "otp", "code", "current_code")
+
+# TOTP parameters (must match pam_oath "HOTP/T30/6" in the users file)
+TOTP_STEP = 30
+TOTP_DIGITS = 6
+TOTP_WINDOW = 1
+MFA_PENDING_TTL = 900
+MFA_MAX_FAILS = 10
+MFA_FAIL_WINDOW = 900
+
+
+class Fail(Exception):
+    def __init__(self, msg, code=1):
+        super().__init__(msg)
+        self.code = code
+
+
+class Denied(Fail):
+    def __init__(self, msg="permission denied"):
+        super().__init__(msg, 3)
+
+
+class Invalid(Fail):
+    def __init__(self, msg):
+        super().__init__(msg, 2)
+
+
+# ---------------------------------------------------------------------------
+# TOTP (RFC 4226 / RFC 6238), stdlib only
+# ---------------------------------------------------------------------------
+
+def hotp(key, counter, digits=TOTP_DIGITS, digest="sha1"):
+    mac = hmac.new(key, struct.pack(">Q", counter), digest).digest()
+    off = mac[-1] & 0x0F
+    code = (struct.unpack(">I", mac[off:off + 4])[0] & 0x7FFFFFFF) % (10 ** digits)
+    return str(code).zfill(digits)
+
+
+def totp(key, t=None, step=TOTP_STEP, digits=TOTP_DIGITS, digest="sha1"):
+    t = time.time() if t is None else t
+    return hotp(key, int(t // step), digits, digest)
+
+
+def totp_match(key, code, t=None, window=TOTP_WINDOW, step=TOTP_STEP):
+    """Return the matching time-step counter, or None."""
+    t = time.time() if t is None else t
+    now = int(t // step)
+    found = None
+    for c in range(now - window, now + window + 1):
+        if hmac.compare_digest(hotp(key, c), code):
+            found = c
+    return found
+
+
+def b32(secret):
+    return base64.b32encode(secret).decode().rstrip("=")
+
+
+# ---------------------------------------------------------------------------
+# Argument validation
+# ---------------------------------------------------------------------------
+
+def v_name(value, what="name"):
+    if not isinstance(value, str) or not RE_NAME.match(value):
+        raise Invalid("invalid %s: must match ^[a-z][a-z0-9_-]{1,31}$" % what)
+    return value
+
+
+def v_user(value):
+    return v_name(value, "username")
+
+
+def v_group(value):
+    return v_name(value, "group name")
+
+
+def v_jobid(value):
+    if isinstance(value, int) and not isinstance(value, bool):
+        value = str(value)
+    if not isinstance(value, str) or not RE_JOBID.match(value):
+        raise Invalid("invalid job id")
+    return value
+
+
+def v_node(value):
+    if not isinstance(value, str) or not RE_NODE.match(value):
+        raise Invalid("invalid node name")
+    return value
+
+
+def v_qos(value):
+    if not isinstance(value, str) or not RE_QOS.match(value):
+        raise Invalid("invalid QOS name")
+    return value
+
+
+def v_reason(value):
+    if not isinstance(value, str) or not RE_REASON.match(value.strip()):
+        raise Invalid("invalid reason (1-120 chars: letters, digits, space and _.,:()/#@+-)")
+    return value.strip()
+
+
+def v_bool(value):
+    if not isinstance(value, bool):
+        raise Invalid("expected true/false")
+    return value
+
+
+def v_limit(value):
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 1000:
+        raise Invalid("limit must be an integer 1-1000")
+    return value
+
+
+def v_otp(value):
+    if not isinstance(value, str) or not RE_OTP.match(value):
+        raise Invalid("one-time password must be 6 digits")
+    return value
+
+
+def v_secret_text(value):
+    """A password as typed: 1-128 chars, no control characters."""
+    if not isinstance(value, str) or not 1 <= len(value) <= 128 or re.search(r"[\x00-\x1f\x7f]", value):
+        raise Invalid("invalid password")
+    return value
+
+
+def v_email(value):
+    if value == "":
+        return value
+    if not isinstance(value, str) or not RE_EMAIL.match(value):
+        raise Invalid("invalid email address")
+    return value
+
+
+def v_fullname(value):
+    if not isinstance(value, str) or not RE_FULLNAME.match(value.strip()):
+        raise Invalid("invalid name (1-64 chars, no control characters or :,=+<>#;\\\")")
+    return value.strip()
+
+
+def v_desc(value):
+    if not isinstance(value, str) or not RE_DESC.match(value):
+        raise Invalid("invalid description (max 200 chars, no control characters)")
+    return value.strip()
+
+
+def v_shell(value):
+    if not isinstance(value, str) or not value.startswith("/"):
+        raise Invalid("invalid shell")
+    try:
+        with open("/etc/shells") as fh:
+            shells = {l.strip() for l in fh if l.strip() and not l.startswith("#")}
+    except OSError:
+        shells = {"/bin/bash", "/bin/sh"}
+    if value not in shells:
+        raise Invalid("shell must be listed in /etc/shells")
+    return value
+
+
+def v_pubkey(value):
+    if not isinstance(value, str) or len(value) > 16384:
+        raise Invalid("invalid public key")
+    value = value.strip()
+    if "\n" in value or "\r" in value:
+        raise Invalid("public key must be a single line")
+    parts = value.split()
+    if len(parts) < 2 or parts[0] not in SSH_KEY_TYPES:
+        raise Invalid("unsupported public key type")
+    try:
+        blob = base64.b64decode(parts[1], validate=True)
+        (n,) = struct.unpack(">I", blob[:4])
+        inner = blob[4:4 + n].decode("ascii")
+    except Exception:
+        raise Invalid("public key is not valid base64 OpenSSH format")
+    if inner != parts[0]:
+        raise Invalid("public key type does not match its encoding")
+    return "%s %s" % (parts[0], parts[1])
+
+
+def v_action(*allowed):
+    def check(value):
+        if value not in allowed:
+            raise Invalid("action must be one of: %s" % ", ".join(allowed))
+        return value
+    return check
+
+
+def v_list(item_validator, max_items=200):
+    def check(value):
+        if not isinstance(value, list) or len(value) > max_items:
+            raise Invalid("expected a list")
+        return [item_validator(v) for v in value]
+    return check
+
+
+def password_policy(pw, user, min_len=10):
+    v_secret_text(pw)
+    if len(pw) < min_len:
+        raise Invalid("password must be at least %d characters" % min_len)
+    classes = sum(bool(re.search(p, pw)) for p in (r"[a-z]", r"[A-Z]", r"[0-9]", r"[^A-Za-z0-9]"))
+    if classes < 3 and len(pw) < 16:
+        raise Invalid("password needs 3 of: lower case, upper case, digit, symbol "
+                      "(or use a passphrase of 16+ characters)")
+    if user and user.lower() in pw.lower():
+        raise Invalid("password must not contain the username")
+    return pw
+
+
+# Subcommand specs: auth is "admin", "self" (caller == args.user, or admin),
+# or "any" (handler does its own checks). args: name -> (validator, required)
+SPEC = {
+    "user-add": ("admin", {"user": (v_user, True), "password": (v_secret_text, False),
+                           "name": (v_fullname, False), "email": (v_email, False),
+                           "project": (v_group, False), "admin": (v_bool, False),
+                           "shell": (v_shell, False), "must_change": (v_bool, False)}),
+    "user-mod": ("any", {"user": (v_user, True), "lock": (v_bool, False),
+                         "shell": (v_shell, False), "name": (v_fullname, False),
+                         "email": (v_email, False), "default_project": (v_group, False)}),
+    "user-del": ("admin", {"user": (v_user, True), "purge": (v_bool, False)}),
+    "user-passwd": ("any", {"user": (v_user, True), "password": (v_secret_text, True),
+                            "old_password": (v_secret_text, False)}),
+    "group-add": ("admin", {"group": (v_group, True), "description": (v_desc, False),
+                            "members": (v_list(v_user), False)}),
+    "group-del": ("admin", {"group": (v_group, True)}),
+    "group-member": ("admin", {"group": (v_group, True), "user": (v_user, True),
+                               "action": (v_action("add", "remove"), True)}),
+    "project-add": ("admin", {"project": (v_group, True), "description": (v_desc, False),
+                              "members": (v_list(v_user), False)}),
+    "project-member": ("admin", {"project": (v_group, True), "user": (v_user, True),
+                                 "action": (v_action("add", "remove"), True),
+                                 "default": (v_bool, False)}),
+    "mfa-enroll": ("self", {"user": (v_user, True), "action": (v_action("begin", "confirm"), True),
+                            "code": (v_otp, False), "current_code": (v_otp, False)}),
+    "mfa-verify": ("self", {"user": (v_user, True), "code": (v_otp, False)}),
+    "mfa-reset": ("admin", {"user": (v_user, True)}),
+    "ssh-sign": ("any", {"user": (v_user, True), "password": (v_secret_text, True),
+                         "otp": (v_otp, False), "pubkey": (v_pubkey, True)}),
+    "job-action": ("any", {"job_id": (v_jobid, True),
+                           "action": (v_action("cancel", "hold", "release", "requeue", "qos"), True),
+                           "qos": (v_qos, False)}),
+    "node-action": ("admin", {"node": (v_node, True), "action": (v_action("drain", "resume"), True),
+                              "reason": (v_reason, False)}),
+    "audit-log": ("admin", {"limit": (v_limit, False)}),
+}
+
+
+def validate_args(sub, args):
+    if sub not in SPEC:
+        raise Invalid("unknown subcommand %r" % sub)
+    if not isinstance(args, dict):
+        raise Invalid("--json-args must be a JSON object")
+    spec = SPEC[sub][1]
+    unknown = sorted(set(args) - set(spec))
+    if unknown:
+        raise Invalid("unknown argument(s): %s" % ", ".join(unknown))
+    out = {}
+    for key, (validator, required) in spec.items():
+        if key not in args or args[key] is None:
+            if required:
+                raise Invalid("missing argument: %s" % key)
+            continue
+        try:
+            out[key] = validator(args[key])
+        except Invalid as exc:
+            raise Invalid("%s: %s" % (key, exc))
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Helpers: config, local accounts, subprocess, files
+# ---------------------------------------------------------------------------
+
+def load_config(path=CLUSTER_JSON):
+    try:
+        with open(path) as fh:
+            cfg = json.load(fh)
+    except (OSError, ValueError) as exc:
+        raise Fail("cannot read %s: %s" % (path, exc))
+    cfg.setdefault("uid_min", 20000)
+    cfg.setdefault("project_gid_min", 60000)
+    cfg.setdefault("uid_max", cfg["project_gid_min"] - 1)
+    cfg.setdefault("gid_max", 99999)
+    cfg.setdefault("admin_group", "ttadmin")
+    cfg.setdefault("portal_user", DEFAULT_PORTAL_USER)
+    cfg.setdefault("oath_file", "/etc/tinytitan/users.oath")
+    cfg.setdefault("ssh_user_ca_key", "/etc/tinytitan/ssh/user_ca")
+    cfg.setdefault("ssh_cert_validity", "+24h")
+    cfg.setdefault("slurm", {}).setdefault("accounting", True)
+    cfg.setdefault("password_min_length", 10)
+    cfg.setdefault("mfa_issuer", "TinyTitan")
+    cfg.setdefault("paths", {})
+    for k, v in (("homes", "/global/homes"), ("scratch", "/pscratch/sd"), ("cfs", "/global/cfs/cdirs")):
+        cfg["paths"].setdefault(k, v)
+    ldap = cfg.setdefault("ldap", {})
+    ldap.setdefault("uri", "ldap://ldap")
+    ldap.setdefault("base_dn", "dc=tinytitan,dc=local")
+    ldap.setdefault("admin_dn", "cn=admin," + ldap["base_dn"])
+    ldap.setdefault("users_ou", "ou=people")
+    ldap.setdefault("groups_ou", "ou=groups")
+    ldap.setdefault("ca_cert", "/etc/tinytitan/ca.crt")
+    return cfg
+
+
+def local_names(path):
+    """Names and numeric ids in a local passwd/group file (never LDAP)."""
+    names, ids = set(), set()
+    try:
+        with open(path) as fh:
+            for line in fh:
+                p = line.strip().split(":")
+                if len(p) >= 3 and p[0] and not p[0].startswith(("+", "-", "#")):
+                    names.add(p[0])
+                    try:
+                        ids.add(int(p[2]))
+                    except ValueError:
+                        pass
+    except OSError:
+        pass
+    return names, ids
+
+
+def run(cmd, check=True, input_text=None, timeout=60):
+    env = {"PATH": PATH_ENV, "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8"}
+    try:
+        p = subprocess.run(cmd, input=input_text, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                           universal_newlines=True, timeout=timeout, env=env)
+    except FileNotFoundError:
+        raise Fail("%s: not installed" % cmd[0])
+    except subprocess.TimeoutExpired:
+        raise Fail("%s: timed out" % cmd[0])
+    if check and p.returncode != 0:
+        msg = (p.stderr.strip() or p.stdout.strip() or "exit %d" % p.returncode).splitlines()
+        raise Fail("%s: %s" % (os.path.basename(cmd[0]), msg[-1] if msg else "failed"))
+    return p
+
+
+def atomic_write(path, data, mode=0o600, uid=0, gid=0):
+    d = os.path.dirname(path)
+    os.makedirs(d, mode=0o755, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=d, prefix=".tt-admin-")
+    try:
+        os.fchmod(fd, mode)
+        os.fchown(fd, uid, gid)
+        with os.fdopen(fd, "w") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.rename(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def load_state(name):
+    path = os.path.join(STATE_DIR, name)
+    try:
+        with open(path) as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return {}
+
+
+def save_state(name, data):
+    os.makedirs(STATE_DIR, mode=0o700, exist_ok=True)
+    atomic_write(os.path.join(STATE_DIR, name), json.dumps(data, sort_keys=True), 0o600)
+
+
+class Lock:
+    def __enter__(self):
+        os.makedirs(os.path.dirname(LOCK_FILE), exist_ok=True)
+        self.fh = open(LOCK_FILE, "a")
+        fcntl.flock(self.fh, fcntl.LOCK_EX)
+        return self
+
+    def __exit__(self, *exc):
+        fcntl.flock(self.fh, fcntl.LOCK_UN)
+        self.fh.close()
+
+
+def flush_nss_cache():
+    if shutil.which("sss_cache", path=PATH_ENV):
+        run(["sss_cache", "-E"], check=False)
+
+
+def wait_for_nss(user, uid, ctx=None, timeout=10.0):
+    """Wait until a new LDAP user resolves through NSS (SSSD).
+
+    slurmctld maps association user names to uids with getpwnam(); if the
+    association is created before SSSD sees the user, slurmctld stores it with
+    uid "nobody" and the user cannot submit jobs."""
+    import pwd
+    flush_nss_cache()
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            if pwd.getpwnam(user).pw_uid == uid:
+                return True
+        except KeyError:
+            pass
+        time.sleep(0.5)
+        flush_nss_cache()
+    if ctx is not None:
+        ctx.warnings.append("%s does not resolve through NSS yet (is sssd running?)" % user)
+    return False
+
+
+def ascii_gecos(name):
+    return "".join(c for c in name if 32 <= ord(c) < 127 and c not in ":,") or "user"
+
+
+# ---------------------------------------------------------------------------
+# LDAP
+# ---------------------------------------------------------------------------
+
+class Directory:
+    def __init__(self, cfg):
+        import ldap3  # imported lazily so validation/tests work without it
+        self.ldap3 = ldap3
+        self.cfg = cfg
+        L = cfg["ldap"]
+        self.base = L["base_dn"]
+        self.people = "%s,%s" % (L["users_ou"], self.base)
+        self.groups = "%s,%s" % (L["groups_ou"], self.base)
+        self._admin = None
+
+    def _server(self):
+        import ssl
+        L = self.cfg["ldap"]
+        tls = None
+        if L.get("ca_cert") and os.path.exists(L["ca_cert"]):
+            tls = self.ldap3.Tls(ca_certs_file=L["ca_cert"], validate=ssl.CERT_REQUIRED,
+                                 version=ssl.PROTOCOL_TLS_CLIENT)
+        return self.ldap3.Server(L["uri"], get_info=self.ldap3.NONE, tls=tls, connect_timeout=10), tls
+
+    def _connect(self, user=None, password=None):
+        server, tls = self._server()
+        conn = self.ldap3.Connection(server, user=user, password=password, auto_bind=False,
+                                     raise_exceptions=False, receive_timeout=20)
+        try:
+            conn.open()
+        except Exception as exc:
+            raise Fail("cannot connect to LDAP server: %s" % exc)
+        if conn.closed:
+            raise Fail("cannot connect to LDAP server")
+        uri = self.cfg["ldap"]["uri"]
+        if tls is not None and uri.startswith("ldap://"):
+            if not conn.start_tls():
+                raise Fail("LDAP StartTLS failed: %s" % conn.result.get("description"))
+        return conn
+
+    @property
+    def admin(self):
+        if self._admin is None:
+            try:
+                with open(LDAP_SECRET) as fh:
+                    pw = fh.read().strip()
+            except OSError as exc:
+                raise Fail("cannot read LDAP admin secret: %s" % exc)
+            conn = self._connect(self.cfg["ldap"]["admin_dn"], pw)
+            if not conn.bind():
+                raise Fail("LDAP admin bind failed: %s" % conn.result.get("description"))
+            self._admin = conn
+        return self._admin
+
+    def check_password(self, user, password):
+        if not password:
+            return False  # an empty password would be an unauthenticated bind
+        conn = self._connect(self.user_dn(user), password)
+        try:
+            return bool(conn.bind())
+        finally:
+            conn.unbind()
+
+    def user_dn(self, user):
+        return "uid=%s,%s" % (user, self.people)
+
+    def group_dn(self, group):
+        return "cn=%s,%s" % (group, self.groups)
+
+    def _search(self, base, flt, attrs, scope=None):
+        conn = self.admin
+        scope = scope or self.ldap3.LEVEL
+        conn.search(base, flt, search_scope=scope, attributes=attrs)
+        return [e.entry_attributes_as_dict for e in conn.entries]
+
+    def get_user(self, user):
+        flt = "(&(objectClass=posixAccount)(uid=%s))" % user
+        res = self._search(self.people, flt, ["uid", "uidNumber", "gidNumber", "cn", "mail",
+                                               "homeDirectory", "loginShell", "shadowExpire",
+                                               "departmentNumber", "userPassword"])
+        if not res:
+            return None
+        e = res[0]
+        return {k: (v[0] if isinstance(v, list) and len(v) == 1 else v) for k, v in e.items()}
+
+    def get_group(self, group):
+        res = self._search(self.groups, "(&(objectClass=posixGroup)(cn=%s))" % group,
+                           ["cn", "gidNumber", "memberUid", "description"])
+        if not res:
+            return None
+        e = res[0]
+        return {"cn": e["cn"][0], "gidNumber": int(e["gidNumber"][0]),
+                "memberUid": list(e.get("memberUid", [])),
+                "description": (e.get("description") or [""])[0]}
+
+    def groups_of(self, user):
+        res = self._search(self.groups, "(&(objectClass=posixGroup)(memberUid=%s))" % user,
+                           ["cn", "gidNumber", "description"])
+        return [{"cn": e["cn"][0], "gidNumber": int(e["gidNumber"][0]),
+                 "description": (e.get("description") or [""])[0]} for e in res]
+
+    def all_ids(self):
+        uids = {int(e["uidNumber"][0]) for e in self._search(self.base, "(objectClass=posixAccount)",
+                                                              ["uidNumber"], self.ldap3.SUBTREE)}
+        gids = {int(e["gidNumber"][0]) for e in self._search(self.base, "(objectClass=posixGroup)",
+                                                              ["gidNumber"], self.ldap3.SUBTREE)}
+        return uids, gids
+
+    def ok(self, what):
+        r = self.admin.result
+        if r.get("result") != 0:
+            raise Fail("LDAP %s failed: %s %s" % (what, r.get("description"), r.get("message") or ""))
+
+    def add(self, dn, classes, attrs):
+        self.admin.add(dn, classes, attrs)
+        self.ok("add %s" % dn)
+
+    def delete(self, dn):
+        self.admin.delete(dn)
+        self.ok("delete %s" % dn)
+
+    def replace(self, dn, attrs):
+        R = self.ldap3.MODIFY_REPLACE
+        self.admin.modify(dn, {k: [(R, v if isinstance(v, list) else [v])] for k, v in attrs.items()})
+        self.ok("modify %s" % dn)
+
+    def member(self, group, user, add):
+        op = self.ldap3.MODIFY_ADD if add else self.ldap3.MODIFY_DELETE
+        self.admin.modify(self.group_dn(group), {"memberUid": [(op, [user])]})
+        r = self.admin.result
+        # 20 = attributeOrValueExists, 16 = noSuchAttribute: already in desired state
+        if r.get("result") not in (0, 20, 16):
+            self.ok("membership change")
+
+    def set_password(self, user, password):
+        self.admin.extend.standard.modify_password(self.user_dn(user), new_password=password)
+        self.ok("password change")
+
+
+# ---------------------------------------------------------------------------
+# Context and authorization
+# ---------------------------------------------------------------------------
+
+class Context:
+    def __init__(self, cfg, caller, sudo_user):
+        self.cfg = cfg
+        self.caller = caller
+        self.sudo_user = sudo_user
+        self._dir = None
+        self._is_admin = None
+        self.warnings = []
+
+    @property
+    def dir(self):
+        if self._dir is None:
+            self._dir = Directory(self.cfg)
+        return self._dir
+
+    @property
+    def is_admin(self):
+        if self._is_admin is None:
+            if self.caller == "root":
+                self._is_admin = True
+            else:
+                g = self.dir.get_group(self.cfg["admin_group"])
+                u = self.dir.get_user(self.caller)
+                locked = u is not None and str(u.get("shadowExpire", "")) == "1"
+                self._is_admin = bool(g and u and not locked and self.caller in g["memberUid"])
+        return self._is_admin
+
+    def require_admin(self):
+        if not self.is_admin:
+            raise Denied("%s is not a member of %s" % (self.caller, self.cfg["admin_group"]))
+
+    def require_self_or_admin(self, user):
+        if user != self.caller and not self.is_admin:
+            raise Denied("%s may not act on %s" % (self.caller, user))
+
+    # Managed-range guards ------------------------------------------------
+    def managed_user(self, user):
+        pw_names, pw_ids = local_names("/etc/passwd")
+        if user in pw_names:
+            raise Denied("%s is a local system account; refusing" % user)
+        u = self.dir.get_user(user)
+        if u is None:
+            raise Fail("no such user: %s" % user)
+        uid = int(u["uidNumber"])
+        if not self.cfg["uid_min"] <= uid <= self.cfg["uid_max"] or uid in pw_ids:
+            raise Denied("uid %d of %s is outside the managed range; refusing" % (uid, user))
+        return u
+
+    def managed_group(self, group, allow_admin_group=True):
+        gr_names, gr_ids = local_names("/etc/group")
+        if group in gr_names:
+            raise Denied("%s is a local system group; refusing" % group)
+        g = self.dir.get_group(group)
+        if g is None:
+            raise Fail("no such group: %s" % group)
+        gid = g["gidNumber"]
+        if not self.cfg["project_gid_min"] <= gid <= self.cfg["gid_max"] or gid in gr_ids:
+            raise Denied("gid %d of %s is outside the managed group range; refusing" % (gid, group))
+        if not allow_admin_group and group == self.cfg["admin_group"]:
+            raise Denied("refusing to modify the admin group this way")
+        return g
+
+
+def is_project(group):
+    return (group.get("description") or "").startswith("[project]")
+
+
+# ---------------------------------------------------------------------------
+# Slurm helpers
+# ---------------------------------------------------------------------------
+
+def accounting(ctx):
+    return bool(ctx.cfg["slurm"].get("accounting", True))
+
+
+def sacctmgr(ctx, *args, check=True):
+    p = run(["sacctmgr", "-i"] + list(args), check=False)
+    out = (p.stdout + p.stderr).strip()
+    if p.returncode != 0 or "error" in out.lower():
+        if "nothing" in out.lower() and "change" in out.lower():
+            return out
+        if "already exists" in out.lower():
+            return out
+        if check:
+            ctx.warnings.append("sacctmgr %s: %s" % (" ".join(args[:3]), out.splitlines()[-1] if out else "failed"))
+    return out
+
+
+def user_slurm_accounts(user):
+    p = run(["sacctmgr", "-nP", "show", "assoc", "where", "user=" + user, "format=Account"], check=False)
+    return sorted({l.strip() for l in p.stdout.splitlines() if l.strip()})
+
+
+def user_default_account(user):
+    p = run(["sacctmgr", "-nP", "show", "user", user, "format=DefaultAccount"], check=False)
+    return p.stdout.strip().splitlines()[0] if p.stdout.strip() else ""
+
+
+# ---------------------------------------------------------------------------
+# Filesystem helpers
+# ---------------------------------------------------------------------------
+
+def user_dirs(cfg, user):
+    p = cfg["paths"]
+    return (os.path.join(p["homes"], user[0], user), os.path.join(p["scratch"], user[0], user))
+
+
+def make_user_dir(path, uid, gid, skel=False):
+    parent = os.path.dirname(path)
+    if not os.path.isdir(parent):
+        os.makedirs(parent, mode=0o755, exist_ok=True)
+        os.chmod(parent, 0o755)  # explicit: our umask is 077
+    if os.path.islink(path):
+        raise Fail("refusing: %s is a symlink" % path)
+    created = False
+    if not os.path.exists(path):
+        os.mkdir(path, 0o700)
+        created = True
+        if skel and os.path.isdir(SKEL):
+            for name in os.listdir(SKEL):
+                src, dst = os.path.join(SKEL, name), os.path.join(path, name)
+                if os.path.isdir(src) and not os.path.islink(src):
+                    shutil.copytree(src, dst, symlinks=True)
+                else:
+                    shutil.copy2(src, dst, follow_symlinks=False)
+            for root, dirs, files in os.walk(path):
+                for n in dirs + files:
+                    os.lchown(os.path.join(root, n), uid, gid)
+    os.chown(path, uid, gid)
+    os.chmod(path, 0o700)
+    return created
+
+
+def safe_rmtree(path, root):
+    real = os.path.realpath(path)
+    if not real.startswith(os.path.realpath(root) + "/") or os.path.islink(path):
+        raise Fail("refusing to remove %s" % path)
+    if os.path.isdir(real):
+        shutil.rmtree(real)
+
+
+# ---------------------------------------------------------------------------
+# OATH users file (pam_oath / liboath "usersfile" format)
+# ---------------------------------------------------------------------------
+
+def oath_read(cfg):
+    try:
+        with open(cfg["oath_file"]) as fh:
+            return fh.read().splitlines()
+    except FileNotFoundError:
+        return []
+
+
+def oath_secret(cfg, user):
+    for line in oath_read(cfg):
+        p = line.split()
+        if len(p) >= 4 and not line.startswith("#") and p[1] == user:
+            return bytes.fromhex(p[3])
+    return None
+
+
+def oath_set(cfg, user, secret_hex=None):
+    """Replace (or remove, if secret_hex is None) the user's line."""
+    lines = [l for l in oath_read(cfg) if not (len(l.split()) >= 2 and not l.startswith("#")
+                                                 and l.split()[1] == user)]
+    if secret_hex:
+        lines.append("HOTP/T30/6\t%s\t-\t%s" % (user, secret_hex))
+    atomic_write(cfg["oath_file"], "\n".join(lines) + ("\n" if lines else ""), 0o600)
+
+
+def mfa_check(cfg, user, code, now=None):
+    """Verify a TOTP code with replay protection and failure limiting.
+
+    Returns (enrolled, valid)."""
+    secret = oath_secret(cfg, user)
+    if secret is None:
+        return False, False
+    now = time.time() if now is None else now
+    state = load_state("mfa-state.json")
+    st = state.setdefault(user, {"last": 0, "fails": []})
+    st["fails"] = [f for f in st.get("fails", []) if now - f < MFA_FAIL_WINDOW]
+    if len(st["fails"]) >= MFA_MAX_FAILS:
+        save_state("mfa-state.json", state)
+        raise Denied("too many failed one-time passwords; try again later")
+    counter = totp_match(secret, code, now)
+    valid = counter is not None and counter > st.get("last", 0)
+    if valid:
+        st["last"] = counter
+        st["fails"] = []
+    else:
+        st["fails"].append(now)
+    save_state("mfa-state.json", state)
+    return True, valid
+
+
+# ---------------------------------------------------------------------------
+# Subcommand handlers
+# ---------------------------------------------------------------------------
+
+def cmd_user_add(ctx, a):
+    cfg, d = ctx.cfg, ctx.dir
+    user = a["user"]
+    pw_names, pw_ids = local_names("/etc/passwd")
+    gr_names, gr_ids = local_names("/etc/group")
+    if user in pw_names or user in gr_names:
+        raise Denied("%s clashes with a local system account or group" % user)
+    if d.get_user(user) or d.get_group(user):
+        raise Fail("user or group %s already exists" % user)
+    if a.get("project"):
+        proj = ctx.managed_group(a["project"])
+    password = a.get("password") or None
+    generated = False
+    if password:
+        password_policy(password, user, cfg["password_min_length"])
+    else:
+        alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        password = "-".join("".join(secrets.choice(alphabet) for _ in range(5)) for _ in range(4))
+        generated = True
+    uids, gids = d.all_ids()
+    uid = cfg["uid_min"]
+    while uid in uids or uid in gids or uid in pw_ids or uid in gr_ids:
+        uid += 1
+    if uid > cfg["uid_max"]:
+        raise Fail("managed UID range exhausted")
+    name = a.get("name") or user
+    home, scratch = user_dirs(cfg, user)
+    sn = name.split()[-1] if name.split() else user
+    attrs = {
+        "uid": user, "cn": name, "sn": sn, "uidNumber": uid, "gidNumber": uid,
+        "homeDirectory": home, "loginShell": a.get("shell", "/bin/bash"),
+        "gecos": ascii_gecos(name),
+        "shadowLastChange": 0 if a.get("must_change") else int(time.time() // 86400),
+        "shadowMax": 99999, "shadowWarning": 7,
+    }
+    if a.get("email"):
+        attrs["mail"] = a["email"]
+    if a.get("project"):
+        attrs["departmentNumber"] = a["project"]
+    d.add(d.group_dn(user), ["posixGroup"], {"cn": user, "gidNumber": uid,
+                                             "description": "User private group of %s" % user})
+    try:
+        d.add(d.user_dn(user), ["inetOrgPerson", "posixAccount", "shadowAccount"], attrs)
+        d.set_password(user, password)
+    except Fail:
+        try:
+            d.delete(d.user_dn(user))
+        except Fail:
+            pass
+        d.delete(d.group_dn(user))
+        raise
+    make_user_dir(home, uid, uid, skel=True)
+    make_user_dir(scratch, uid, uid)
+    wait_for_nss(user, uid, ctx)
+    if a.get("project"):
+        _member_change(ctx, proj, user, True, default=True)
+    if a.get("admin"):
+        d.member(cfg["admin_group"], user, True)
+    flush_nss_cache()
+    res = {"user": user, "uidNumber": uid, "gidNumber": uid, "home": home, "scratch": scratch}
+    if generated:
+        res["initial_password"] = password
+    return res
+
+
+def cmd_user_mod(ctx, a):
+    user = a["user"]
+    admin_keys = {"lock", "shell", "name", "email"}
+    if admin_keys & set(a) or user != ctx.caller:
+        ctx.require_admin()
+    u = ctx.managed_user(user)
+    d = ctx.dir
+    changes = {}
+    if "name" in a:
+        changes.update({"cn": a["name"], "sn": a["name"].split()[-1], "gecos": ascii_gecos(a["name"])})
+    if "email" in a:
+        changes["mail"] = [a["email"]] if a["email"] else []
+    if "shell" in a:
+        changes["loginShell"] = a["shell"]
+    if "default_project" in a:
+        p = a["default_project"]
+        g = ctx.managed_group(p)
+        if user not in g["memberUid"]:
+            raise Fail("%s is not a member of %s" % (user, p))
+        changes["departmentNumber"] = p
+        if accounting(ctx):
+            sacctmgr(ctx, "modify", "user", "where", "name=" + user, "set", "defaultaccount=" + p)
+    if "lock" in a:
+        if a["lock"] and user == ctx.caller:
+            raise Fail("refusing to lock your own account")
+        pws = u.get("userPassword") or []
+        if not isinstance(pws, list):
+            pws = [pws]
+        pws = [p if isinstance(p, bytes) else str(p).encode() for p in pws]
+        if a["lock"]:
+            changes["userPassword"] = [p if p.startswith(b"!") else b"!" + p for p in pws]
+            changes["shadowExpire"] = 1
+        else:
+            changes["userPassword"] = [p[1:] if p.startswith(b"!") else p for p in pws]
+            changes["shadowExpire"] = []
+        if not changes["userPassword"]:
+            del changes["userPassword"]
+    if changes:
+        d.replace(d.user_dn(user), changes)
+    flush_nss_cache()
+    return {"user": user, "changed": sorted(k for k in a if k != "user")}
+
+
+def cmd_user_del(ctx, a):
+    user = a["user"]
+    if user == ctx.caller:
+        raise Fail("refusing to delete your own account")
+    u = ctx.managed_user(user)
+    d, cfg = ctx.dir, ctx.cfg
+    run(["scancel", "-u", user], check=False)
+    if accounting(ctx):
+        sacctmgr(ctx, "remove", "user", "where", "name=" + user)
+    for g in d.groups_of(user):
+        d.member(g["cn"], user, False)
+    pg = d.get_group(user)
+    d.delete(d.user_dn(user))
+    if pg and pg["gidNumber"] == int(u["uidNumber"]):
+        d.delete(d.group_dn(user))
+    if oath_secret(cfg, user) is not None:
+        oath_set(cfg, user, None)
+    home, scratch = user_dirs(cfg, user)
+    removed = []
+    if a.get("purge"):
+        safe_rmtree(home, cfg["paths"]["homes"])
+        safe_rmtree(scratch, cfg["paths"]["scratch"])
+        removed = [home, scratch]
+    flush_nss_cache()
+    return {"user": user, "deleted": True, "removed_dirs": removed,
+            "kept_dirs": [] if removed else [p for p in (home, scratch) if os.path.exists(p)]}
+
+
+def cmd_user_passwd(ctx, a):
+    user = a["user"]
+    if user == ctx.caller and ctx.caller != "root":
+        if not a.get("old_password") or not ctx.dir.check_password(user, a["old_password"]):
+            raise Denied("current password is incorrect")
+    else:
+        ctx.require_admin()
+    u = ctx.managed_user(user)
+    password_policy(a["password"], user, ctx.cfg["password_min_length"])
+    ctx.dir.set_password(user, a["password"])
+    changes = {"shadowLastChange": int(time.time() // 86400)}
+    if str(u.get("shadowExpire", "")) == "1":
+        # keep a locked account locked after a password reset
+        fresh = ctx.dir.get_user(user)
+        pws = fresh.get("userPassword") or []
+        pws = pws if isinstance(pws, list) else [pws]
+        changes["userPassword"] = [p if p.startswith(b"!") else b"!" + p for p in pws]
+    ctx.dir.replace(ctx.dir.user_dn(user), changes)
+    return {"user": user, "password_changed": True}
+
+
+def cmd_group_add(ctx, a, project=False):
+    d, cfg = ctx.dir, ctx.cfg
+    name = a["project"] if project else a["group"]
+    gr_names, gr_ids = local_names("/etc/group")
+    pw_names, _ = local_names("/etc/passwd")
+    if name in gr_names or name in pw_names:
+        raise Denied("%s clashes with a local system group or account" % name)
+    if d.get_group(name) or d.get_user(name):
+        raise Fail("%s already exists" % name)
+    members = a.get("members", [])
+    for m in members:
+        ctx.managed_user(m)
+    uids, gids = d.all_ids()
+    gid = cfg["project_gid_min"]
+    while gid in gids or gid in gr_ids:
+        gid += 1
+    if gid > cfg["gid_max"]:
+        raise Fail("managed GID range exhausted")
+    desc = a.get("description", "")
+    if project:
+        desc = "[project] " + (desc or name)
+    attrs = {"cn": name, "gidNumber": gid}
+    if desc:
+        attrs["description"] = desc
+    d.add(d.group_dn(name), ["posixGroup"], attrs)
+    res = {"group": name, "gidNumber": gid, "project": project}
+    if project:
+        if accounting(ctx):
+            sacctmgr(ctx, "add", "account", name, "parent=root",
+                     "Description=" + (a.get("description") or name)[:100],
+                     "Organization=" + cfg.get("cluster_name", "tinytitan"))
+        cfs = os.path.join(cfg["paths"]["cfs"], name)
+        if not os.path.isdir(cfg["paths"]["cfs"]):
+            os.makedirs(cfg["paths"]["cfs"], mode=0o755, exist_ok=True)
+            os.chmod(cfg["paths"]["cfs"], 0o755)
+        if os.path.islink(cfs):
+            raise Fail("refusing: %s is a symlink" % cfs)
+        if not os.path.exists(cfs):
+            os.mkdir(cfs)
+        os.chown(cfs, 0, gid)
+        os.chmod(cfs, 0o2770)
+        res["cfs"] = cfs
+    g = d.get_group(name)
+    for m in members:
+        _member_change(ctx, g, m, True)
+    flush_nss_cache()
+    return res
+
+
+def _member_change(ctx, group, user, add, default=False):
+    d = ctx.dir
+    d.member(group["cn"], user, add)
+    if is_project(group) and accounting(ctx):
+        acct = group["cn"]
+        if add:
+            existing = user_slurm_accounts(user)
+            if acct not in existing:
+                args = ["add", "user", user, "account=" + acct]
+                if default or not existing:
+                    args.append("defaultaccount=" + acct)
+                sacctmgr(ctx, *args)
+            if default and existing:
+                sacctmgr(ctx, "modify", "user", "where", "name=" + user, "set", "defaultaccount=" + acct)
+            if default or not existing:
+                d.replace(d.user_dn(user), {"departmentNumber": acct})
+        else:
+            if user_default_account(user) == acct:
+                others = [x for x in user_slurm_accounts(user) if x != acct]
+                if others:
+                    sacctmgr(ctx, "modify", "user", "where", "name=" + user, "set", "defaultaccount=" + others[0])
+                    d.replace(d.user_dn(user), {"departmentNumber": others[0]})
+                else:
+                    d.replace(d.user_dn(user), {"departmentNumber": []})
+            sacctmgr(ctx, "remove", "user", "where", "name=" + user, "account=" + acct)
+
+
+def cmd_group_member(ctx, a, project=False):
+    name = a["project"] if project else a["group"]
+    g = ctx.managed_group(name)
+    if project and not is_project(g):
+        raise Fail("%s is not a project" % name)
+    ctx.managed_user(a["user"])
+    add = a["action"] == "add"
+    if not add and name == ctx.cfg["admin_group"] and a["user"] == ctx.caller:
+        raise Fail("refusing to remove yourself from the admin group")
+    _member_change(ctx, g, a["user"], add, default=bool(a.get("default")))
+    flush_nss_cache()
+    return {"group": name, "user": a["user"], "action": a["action"]}
+
+
+def cmd_group_del(ctx, a):
+    name = a["group"]
+    g = ctx.managed_group(name, allow_admin_group=False)
+    res = {"group": name, "deleted": True}
+    if is_project(g):
+        if accounting(ctx):
+            p = run(["squeue", "-h", "-A", name, "-o", "%i"], check=False)
+            if p.stdout.strip():
+                raise Fail("project %s still has queued or running jobs" % name)
+            for user in g["memberUid"]:
+                if user_default_account(user) == name:
+                    others = [x for x in user_slurm_accounts(user) if x != name]
+                    if others:
+                        sacctmgr(ctx, "modify", "user", "where", "name=" + user, "set",
+                                 "defaultaccount=" + others[0])
+            sacctmgr(ctx, "remove", "account", "where", "name=" + name)
+        res["kept_dirs"] = [os.path.join(ctx.cfg["paths"]["cfs"], name)]
+    ctx.dir.delete(ctx.dir.group_dn(name))
+    flush_nss_cache()
+    return res
+
+
+def otp_uri(cfg, user, secret):
+    issuer = cfg["mfa_issuer"]
+    label = urllib.parse.quote("%s:%s" % (issuer, user))
+    q = urllib.parse.urlencode({"secret": b32(secret), "issuer": issuer, "algorithm": "SHA1",
+                                "digits": TOTP_DIGITS, "period": TOTP_STEP})
+    return "otpauth://totp/%s?%s" % (label, q)
+
+
+def cmd_mfa_enroll(ctx, a):
+    user = a["user"]
+    if user != ctx.caller:
+        raise Denied("MFA enrollment is self-service only")
+    cfg = ctx.cfg
+    ctx.managed_user(user)
+    pending = load_state("mfa-pending.json")
+    now = time.time()
+    pending = {k: v for k, v in pending.items() if now - v.get("created", 0) < MFA_PENDING_TTL}
+    if a["action"] == "begin":
+        if oath_secret(cfg, user) is not None:
+            if not a.get("current_code"):
+                raise Denied("you already have MFA; enter a current one-time password to replace it")
+            _, ok = mfa_check(cfg, user, a["current_code"])
+            if not ok:
+                raise Denied("current one-time password is incorrect")
+        secret = secrets.token_bytes(20)
+        pending[user] = {"secret": secret.hex(), "created": now}
+        save_state("mfa-pending.json", pending)
+        return {"user": user, "secret": b32(secret), "uri": otp_uri(cfg, user, secret),
+                "digits": TOTP_DIGITS, "period": TOTP_STEP, "algorithm": "SHA1",
+                "expires_in": MFA_PENDING_TTL}
+    if user not in pending:
+        raise Fail("no pending enrollment (it may have expired); start again")
+    if not a.get("code"):
+        raise Invalid("code: required to confirm enrollment")
+    secret = bytes.fromhex(pending[user]["secret"])
+    counter = totp_match(secret, a["code"], now)
+    if counter is None:
+        raise Fail("code does not match; check the time on your device and try again")
+    oath_set(cfg, user, secret.hex())
+    del pending[user]
+    save_state("mfa-pending.json", pending)
+    state = load_state("mfa-state.json")
+    state[user] = {"last": counter, "fails": []}
+    save_state("mfa-state.json", state)
+    return {"user": user, "enrolled": True}
+
+
+def cmd_mfa_verify(ctx, a):
+    user = a["user"]
+    if "code" not in a:
+        return {"user": user, "enrolled": oath_secret(ctx.cfg, user) is not None}
+    enrolled, valid = mfa_check(ctx.cfg, user, a["code"])
+    return {"user": user, "enrolled": enrolled, "valid": valid}
+
+
+def cmd_mfa_reset(ctx, a):
+    user = a["user"]
+    ctx.managed_user(user)
+    had = oath_secret(ctx.cfg, user) is not None
+    oath_set(ctx.cfg, user, None)
+    for name in ("mfa-pending.json", "mfa-state.json"):
+        st = load_state(name)
+        if st.pop(user, None) is not None:
+            save_state(name, st)
+    return {"user": user, "reset": True, "was_enrolled": had}
+
+
+def cmd_ssh_sign(ctx, a):
+    user, cfg = a["user"], ctx.cfg
+    if user != ctx.caller:
+        raise Denied("certificates can only be requested for yourself")
+    u = ctx.managed_user(user)
+    if str(u.get("shadowExpire", "")) == "1":
+        raise Denied("account is locked")
+    if not ctx.dir.check_password(user, a["password"]):
+        raise Denied("invalid password")
+    if oath_secret(cfg, user) is not None:
+        if not a.get("otp"):
+            raise Denied("one-time password required")
+        _, ok = mfa_check(cfg, user, a["otp"])
+        if not ok:
+            raise Denied("invalid one-time password")
+    ca = cfg["ssh_user_ca_key"]
+    if not os.path.exists(ca):
+        raise Fail("SSH user CA key not found")
+    serial = int(time.time() * 1000)
+    validity = cfg["ssh_cert_validity"]
+    key_id = "%s@%s" % (user, cfg.get("cluster_name", "tinytitan"))
+    tmp = tempfile.mkdtemp(prefix="tt-sign-")
+    try:
+        pub = os.path.join(tmp, "user.pub")
+        with open(pub, "w") as fh:
+            fh.write(a["pubkey"] + " " + key_id + "\n")
+        run(["ssh-keygen", "-q", "-s", ca, "-I", key_id, "-n", user, "-V", validity,
+             "-z", str(serial), pub])
+        with open(os.path.join(tmp, "user-cert.pub")) as fh:
+            cert = fh.read().strip()
+        info = run(["ssh-keygen", "-L", "-f", os.path.join(tmp, "user-cert.pub")]).stdout
+        fp = run(["ssh-keygen", "-l", "-f", pub]).stdout.split()
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    valid = ""
+    for line in info.splitlines():
+        if line.strip().startswith("Valid:"):
+            valid = line.split(":", 1)[1].strip()
+    return {"user": user, "certificate": cert, "serial": serial, "key_id": key_id,
+            "principals": [user], "valid": valid, "fingerprint": fp[1] if len(fp) > 1 else ""}
+
+
+def cmd_job_action(ctx, a):
+    jid, action = a["job_id"], a["action"]
+    if action == "qos" and not a.get("qos"):
+        raise Invalid("qos: required for action qos")
+    p = run(["squeue", "-h", "-j", jid, "-o", "%u|%T"], check=False)
+    line = p.stdout.strip().splitlines()[0] if p.stdout.strip() else ""
+    if not line:
+        raise Fail("job %s not found in the queue" % jid)
+    owner, state = line.split("|", 1)
+    if ctx.is_admin:
+        as_user = None
+    else:
+        if owner != ctx.caller:
+            raise Denied("job %s belongs to %s" % (jid, owner))
+        if action not in ("cancel", "hold", "release"):
+            raise Denied("only administrators can %s jobs" % action)
+        as_user = ctx.caller
+    cmds = {
+        "cancel": ["scancel", jid],
+        "hold": ["scontrol", "hold", jid],
+        "release": ["scontrol", "release", jid],
+        "requeue": ["scontrol", "requeue", jid],
+        "qos": ["scontrol", "update", "JobId=" + jid, "QOS=" + a.get("qos", "")],
+    }
+    cmd = cmds[action]
+    if as_user:
+        # Run as the job owner so Slurm itself enforces ownership too.
+        cmd = ["runuser", "-u", as_user, "--"] + cmd
+    run(cmd)
+    return {"job_id": jid, "action": action, "owner": owner, "previous_state": state}
+
+
+def cmd_node_action(ctx, a):
+    node, action = a["node"], a["action"]
+    p = run(["scontrol", "show", "node", node, "-o"], check=False)
+    if p.returncode != 0 or ("NodeName=%s " % node) not in p.stdout:
+        raise Fail("unknown node %s" % node)
+    if action == "drain":
+        if not a.get("reason"):
+            raise Invalid("reason: required to drain a node")
+        reason = "%s: %s" % (ctx.caller, a["reason"])
+        run(["scontrol", "update", "NodeName=" + node, "State=DRAIN", "Reason=" + reason])
+    else:
+        run(["scontrol", "update", "NodeName=" + node, "State=RESUME"])
+    return {"node": node, "action": action}
+
+
+def cmd_audit_log(ctx, a):
+    limit = a.get("limit", 100)
+    entries = []
+    try:
+        with open(AUDIT_LOG, "rb") as fh:
+            fh.seek(0, os.SEEK_END)
+            size = fh.tell()
+            fh.seek(max(0, size - 1024 * 1024))
+            data = fh.read().decode("utf-8", "replace").splitlines()
+        if size > 1024 * 1024:
+            data = data[1:]
+        for line in reversed(data):
+            try:
+                entries.append(json.loads(line))
+            except ValueError:
+                continue
+            if len(entries) >= limit:
+                break
+    except FileNotFoundError:
+        pass
+    return {"entries": entries}
+
+
+HANDLERS = {
+    "user-add": cmd_user_add,
+    "user-mod": cmd_user_mod,
+    "user-del": cmd_user_del,
+    "user-passwd": cmd_user_passwd,
+    "group-add": lambda c, a: cmd_group_add(c, a, project=False),
+    "group-del": cmd_group_del,
+    "group-member": lambda c, a: cmd_group_member(c, a, project=False),
+    "project-add": lambda c, a: cmd_group_add(c, a, project=True),
+    "project-member": lambda c, a: cmd_group_member(c, a, project=True),
+    "mfa-enroll": cmd_mfa_enroll,
+    "mfa-verify": cmd_mfa_verify,
+    "mfa-reset": cmd_mfa_reset,
+    "ssh-sign": cmd_ssh_sign,
+    "job-action": cmd_job_action,
+    "node-action": cmd_node_action,
+    "audit-log": cmd_audit_log,
+}
+
+READ_ONLY = {"audit-log"}
+
+
+# ---------------------------------------------------------------------------
+# Audit
+# ---------------------------------------------------------------------------
+
+def redact(args):
+    out = {}
+    for k, v in args.items():
+        if k in REDACT:
+            out[k] = "***"
+        elif k == "pubkey":
+            out[k] = (v.split()[0] + " ...") if isinstance(v, str) and v.split() else "***"
+        else:
+            out[k] = v
+    return out
+
+
+def audit(ctx_caller, sudo_user, sub, args, ok, error=None, result=None):
+    entry = {
+        "ts": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "host": socket.gethostname(),
+        "caller": ctx_caller,
+        "via": sudo_user or "root",
+        "action": sub,
+        "args": redact(args if isinstance(args, dict) else {}),
+        "ok": ok,
+    }
+    if error:
+        entry["error"] = error
+    if result:
+        keep = {k: v for k, v in result.items()
+                if k in ("uidNumber", "gidNumber", "serial", "key_id", "fingerprint", "valid",
+                         "previous_state", "owner", "valid_otp", "enrolled", "kept_dirs",
+                         "removed_dirs", "was_enrolled")}
+        if "valid" in result and sub == "mfa-verify":
+            keep["valid"] = result["valid"]
+        if keep:
+            entry["result"] = keep
+    line = json.dumps(entry, sort_keys=True)
+    try:
+        os.makedirs(os.path.dirname(AUDIT_LOG), mode=0o750, exist_ok=True)
+        fd = os.open(AUDIT_LOG, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o640)
+        with os.fdopen(fd, "a") as fh:
+            fcntl.flock(fh, fcntl.LOCK_EX)
+            fh.write(line + "\n")
+    except OSError:
+        pass
+    try:
+        import syslog
+        syslog.openlog("tt-admin", 0, syslog.LOG_AUTHPRIV)
+        syslog.syslog(syslog.LOG_NOTICE if ok else syslog.LOG_WARNING, line)
+    except Exception:
+        pass
+
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+def parse_argv(argv):
+    if not argv or argv[0] in ("-h", "--help"):
+        raise Invalid("usage: tt-admin <subcommand> [--caller USER] [--json-args JSON|-]; "
+                      "subcommands: " + ", ".join(sorted(SPEC)))
+    sub = argv[0]
+    if sub not in SPEC:
+        raise Invalid("unknown subcommand %r" % sub)
+    caller = None
+    raw = None
+    rest = argv[1:]
+    i = 0
+    while i < len(rest):
+        opt = rest[i]
+        if opt in ("--caller", "--json-args") and i + 1 < len(rest):
+            if opt == "--caller":
+                caller = rest[i + 1]
+            else:
+                raw = rest[i + 1]
+            i += 2
+        else:
+            raise Invalid("unexpected argument %r" % opt)
+    return sub, caller, raw
+
+
+def resolve_caller(arg_caller, sudo_user, portal_user):
+    """Decide who the request is on behalf of (see module docstring)."""
+    if sudo_user and sudo_user != "root":
+        if sudo_user == portal_user:
+            if not arg_caller:
+                raise Invalid("--caller is required when called by the portal")
+            return v_user(arg_caller)
+        if arg_caller and arg_caller != sudo_user:
+            raise Denied("--caller must match the invoking user")
+        return v_user(sudo_user)
+    if arg_caller and arg_caller != "root":
+        return v_user(arg_caller)
+    return "root"
+
+
+def main(argv):
+    sub, caller, args, sudo_user = None, None, {}, os.environ.get("SUDO_USER")
+    try:
+        if os.geteuid() != 0:
+            raise Denied("tt-admin must run as root (via sudo)")
+        os.umask(0o077)
+        sub, arg_caller, raw = parse_argv(argv)
+        if raw == "-":
+            raw = sys.stdin.read(65536)
+        try:
+            args = json.loads(raw) if raw else {}
+        except ValueError:
+            raise Invalid("--json-args is not valid JSON")
+        cfg = load_config()
+        caller = resolve_caller(arg_caller, sudo_user, cfg["portal_user"])
+        args = validate_args(sub, args)
+        ctx = Context(cfg, caller, sudo_user)
+        auth = SPEC[sub][0]
+        if auth == "admin":
+            ctx.require_admin()
+        elif auth == "self":
+            ctx.require_self_or_admin(args["user"])
+        if sub in READ_ONLY or sub == "mfa-verify":
+            result = HANDLERS[sub](ctx, args)
+        else:
+            with Lock():
+                result = HANDLERS[sub](ctx, args)
+        if ctx.warnings:
+            result["warnings"] = ctx.warnings
+        if sub not in READ_ONLY and not (sub == "mfa-verify" and "code" not in args):
+            audit(caller, sudo_user, sub, args, True, result=result)
+        print(json.dumps(result, sort_keys=True))
+        return 0
+    except Fail as exc:
+        if sub and sub not in READ_ONLY:
+            audit(caller or "?", sudo_user, sub, args if isinstance(args, dict) else {}, False, str(exc))
+        print(json.dumps({"error": str(exc)}))
+        return exc.code
+    except Exception as exc:  # never leak a traceback to the portal
+        if sub:
+            audit(caller or "?", sudo_user, sub, args if isinstance(args, dict) else {}, False,
+                  "internal error: %s" % exc.__class__.__name__)
+        print(json.dumps({"error": "internal error: %s: %s" % (exc.__class__.__name__, exc)}))
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

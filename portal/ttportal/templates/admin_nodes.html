@@ -1,0 +1,34 @@
+{% extends "admin_base.html" %}
+{% from "macros.html" import csrf, node_badge, ts with context %}
+{% block title %}Nodes{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Nodes</h1><div class="muted">Drain a node to stop new jobs from starting on it; running jobs finish normally.</div></div></div>
+<section class="panel">
+  <div class="table-wrap"><table>
+    <thead><tr><th>Node</th><th>State</th><th>Partitions</th><th class="num">CPUs</th><th class="num">CPU %</th><th class="num">Temp</th><th class="num">Jobs</th><th>Reason</th><th>Action</th></tr></thead>
+    <tbody>
+    {% for n in nodes %}
+      {% set m = n.metrics or {} %}
+      <tr>
+        <td class="mono"><strong>{{ n.name }}</strong></td>
+        <td>{{ node_badge(n) }}</td>
+        <td>{% for p in n.partitions %}<span class="tag">{{ p }}</span>{% endfor %}</td>
+        <td class="num">{{ n.alloc_cpus }}/{{ n.cpus }}</td>
+        <td class="num">{{ '%.0f%%'|format(m.cpu_pct) if m.cpu_pct is not none and m.up else '–' }}</td>
+        <td class="num">{{ '%.0f°C'|format(m.temp_c) if m.temp_c is not none and m.up else '–' }}</td>
+        <td class="num">{{ n.running_jobs }}</td>
+        <td class="small">{{ n.reason }}{% if n.reason_time %} <span class="muted">({{ ts(n.reason_time) }})</span>{% endif %}</td>
+        <td>
+          {% if n.state_cat == 'drain' or 'DRAIN' in (n.state_tokens or []) or n.state_cat == 'down' %}
+          <form method="post">{{ csrf() }}<input type="hidden" name="node" value="{{ n.name }}"><input type="hidden" name="action" value="resume"><button class="small">Resume</button></form>
+          {% else %}
+          <form method="post" class="inline" data-confirm="Drain {{ n.name }}?">{{ csrf() }}<input type="hidden" name="node" value="{{ n.name }}"><input type="hidden" name="action" value="drain">
+            <input type="text" name="reason" placeholder="reason" required maxlength="100" size="16" aria-label="Drain reason for {{ n.name }}"><button class="small secondary">Drain</button></form>
+          {% endif %}
+        </td>
+      </tr>
+    {% else %}<tr><td colspan="9" class="empty">No Slurm nodes reported.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

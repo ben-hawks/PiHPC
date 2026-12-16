@@ -110,8 +110,57 @@
     mode: "0644"
     content: |
       # Managed by Ansible (Tiny Titan)
-      ARGS="--web.listen-address={{ tt_ip }}:{{ tt_node_exporter_port }} --collector.systemd --no-collector.wifi"
+      ARGS="--web.listen-address={{ tt_ip }}:{{ tt_node_exporter_port }} --collector.systemd --no-collector.wifi \
+        --collector.textfile.directory=/var/lib/prometheus/node-exporter"
   notify: Restart node exporter
+
+- name: Raspberry Pi throttling metric for the portal (node-exporter textfile)
+  ansible.builtin.copy:
+    dest: "{{ item.dest }}"
+    mode: "{{ item.mode }}"
+    content: "{{ item.content }}"
+  loop:
+    - dest: /usr/local/sbin/tt-throttle-metric
+      mode: "0755"
+      content: |
+        #!/bin/bash
+        # Managed by Ansible (Tiny Titan): vcgencmd get_throttled as a metric
+        set -euo pipefail
+        dir=/var/lib/prometheus/node-exporter
+        raw=$(vcgencmd get_throttled 2>/dev/null | cut -d= -f2) || exit 0
+        [[ $raw =~ ^0x[0-9a-fA-F]+$ ]] || exit 0
+        tmp=$(mktemp "$dir/.tinytitan.XXXXXX")
+        printf '# HELP tinytitan_throttled vcgencmd get_throttled bitmask\n# TYPE tinytitan_throttled gauge\ntinytitan_throttled %d\n' "$((raw))" > "$tmp"
+        chmod 0644 "$tmp"
+        mv -f "$tmp" "$dir/tinytitan.prom"
+    - dest: /etc/systemd/system/tt-throttle-metric.service
+      mode: "0644"
+      content: |
+        [Unit]
+        Description=Write the Raspberry Pi throttling metric
+        [Service]
+        Type=oneshot
+        ExecStart=/usr/local/sbin/tt-throttle-metric
+    - dest: /etc/systemd/system/tt-throttle-metric.timer
+      mode: "0644"
+      content: |
+        [Unit]
+        Description=Raspberry Pi throttling metric every 30 s
+        [Timer]
+        OnBootSec=30s
+        OnUnitActiveSec=30s
+        AccuracySec=5s
+        [Install]
+        WantedBy=timers.target
+  loop_control:
+    label: "{{ item.dest }}"
+
+- name: Throttling metric timer enabled
+  ansible.builtin.systemd:
+    name: tt-throttle-metric.timer
+    enabled: true
+    state: started
+    daemon_reload: true
 
 - name: Automatic security updates (online modes only)
   ansible.builtin.import_tasks: updates.yml

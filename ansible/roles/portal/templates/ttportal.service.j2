@@ -1,0 +1,29 @@
+# Managed by Ansible (Tiny Titan)
+[Unit]
+Description=Tiny Titan web portal
+After=network-online.target slapd.service slurmctld.service sssd.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ttportal
+Group=ttportal
+Environment=PYTHONPATH={{ tt_portal_lib }}
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=TTPORTAL_CONFIG=/etc/tinytitan/portal.ini
+ExecStart=/usr/bin/python3 -m ttportal
+Restart=on-failure
+RestartSec=5
+MemoryMax=200M
+TasksMax=64
+UMask=0077
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+# No NoNewPrivileges/ProtectSystem/ProtectHome/RestrictSUIDSGID: tt-admin runs
+# through setuid sudo inside this unit and writes /etc, /var and the NFS exports.
+
+[Install]
+WantedBy=multi-user.target

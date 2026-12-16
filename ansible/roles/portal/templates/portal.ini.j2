@@ -1,0 +1,17 @@
+; Managed by Ansible (Tiny Titan). Other keys and defaults: ttportal/config.py
+[portal]
+listen = 127.0.0.1
+port = {{ tt_portal_port }}
+threads = 4
+cookie_secure = true
+trusted_proxies = 1
+slurm_interval = 10
+metrics_interval = 10
+sacct_interval = 60
+history_minutes = 30
+public_show_job_details = {{ tt_portal_public_job_details | bool | lower }}
+login_max_failures = 5
+login_window_seconds = 300
+login_ip_max_failures = 20
+portal_title = {{ tt_cluster_name }}
+sshproxy_script = /usr/local/share/tinytitan/sshproxy.sh

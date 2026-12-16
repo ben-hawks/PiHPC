@@ -1,0 +1,16 @@
+{
+ "meta": {"plugin": {"type": "openapi/v0.0.38"}, "Slurm": {"release": "22.05.8"}},
+ "errors": [],
+ "nodes": [
+  {"architecture": "aarch64", "boot_time": 1699900000, "cpus": 4, "alloc_cpus": 4, "cpu_load": 398, "features": "cpu", "active_features": "cpu",
+   "name": "nid0001", "partitions": ["cpu"], "real_memory": 3700, "alloc_memory": 1024, "free_memory": 2100, "reason": "", "reason_changed_at": 0,
+   "reason_set_by_user": "", "state": "allocated", "state_flags": []},
+  {"architecture": "aarch64", "boot_time": 1699900000, "cpus": 4, "alloc_cpus": 0, "cpu_load": 3, "features": "cpu", "active_features": "cpu",
+   "name": "nid0002", "partitions": ["cpu"], "real_memory": 3700, "alloc_memory": 0, "free_memory": 3500, "reason": "fan replaced",
+   "reason_changed_at": 1700000000, "reason_set_by_user": "root", "state": "idle", "state_flags": ["DRAIN"]},
+  {"architecture": "aarch64", "cpus": 4, "alloc_cpus": 2, "cpu_load": 150, "features": "cpu", "active_features": "cpu", "name": "nid0003",
+   "partitions": ["cpu"], "real_memory": 3700, "alloc_memory": 512, "free_memory": 3000, "reason": "", "state": "mixed", "state_flags": ["DRAIN"]},
+  {"architecture": "aarch64", "cpus": 4, "alloc_cpus": 0, "cpu_load": 0, "features": "cpu", "name": "nid0004", "partitions": ["cpu"],
+   "real_memory": 3700, "reason": "Not responding", "state": "down", "state_flags": ["NOT_RESPONDING"]}
+ ]
+}

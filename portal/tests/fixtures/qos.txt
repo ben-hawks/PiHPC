@@ -1,0 +1,6 @@
+normal|0|||||||Normal QOS default
+debug|1000|00:30:00|node=2|2||||debug: 30 min, 2 nodes
+regular|100|04:00:00||||||regular: default, whole nodes
+interactive|1000|02:00:00||1||||interactive: salloc only
+shared|100|04:00:00|node=1|||||shared: cores shared, 1 node
+premium|10000|04:00:00||||||premium: admin-granted

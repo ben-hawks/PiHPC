@@ -1,0 +1,44 @@
+{% extends "admin_base.html" %}
+{% from "macros.html" import csrf, job_badge with context %}
+{% block title %}{{ grp.cn }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1 class="mono">{{ grp.cn }}</h1><div>{% if grp.project %}<span class="badge s-run">project</span>{% else %}<span class="badge s-muted">group</span>{% endif %} <span class="muted">GID {{ grp.gidNumber }} · {{ grp.description }}</span></div></div>
+  <a href="{{ url_for('admin_groups') }}">← All groups</a>
+</div>
+<div class="grid two">
+<section class="panel">
+  <h2>Members ({{ grp.members|length }})</h2>
+  <table><tbody>{% for m in grp.members %}
+    <tr><td class="mono"><a href="{{ url_for('admin_user', user=m) }}">{{ m }}</a></td>
+        <td class="right"><form method="post" data-confirm="Remove {{ m }} from {{ grp.cn }}?">{{ csrf() }}<input type="hidden" name="op" value="remove"><input type="hidden" name="user" value="{{ m }}"><button class="small danger secondary">Remove</button></form></td></tr>
+  {% else %}<tr><td class="empty">No members.</td></tr>{% endfor %}</tbody></table>
+  <form method="post" class="inline">{{ csrf() }}<input type="hidden" name="op" value="add">
+    <label>Add member <input type="text" name="user" list="userlist" required pattern="[a-z][a-z0-9_\-]{1,31}" autocapitalize="none"></label>
+    <datalist id="userlist">{% for u in users if u not in grp.members %}<option value="{{ u }}">{% endfor %}</datalist>
+    <button class="secondary">Add</button>
+  </form>
+</section>
+<section class="panel">
+  <h2>Details</h2>
+  <dl class="kv">
+    <dt>LDAP DN</dt><dd class="mono small">cn={{ grp.cn }},ou=groups</dd>
+    {% if grp.project %}<dt>Slurm account</dt><dd class="mono">{{ grp.cn }}</dd><dt>$CFS</dt><dd class="mono">/global/cfs/cdirs/{{ grp.cn }}</dd>{% endif %}
+  </dl>
+  {% if grp.project %}
+  <h3>Jobs charged to this project</h3>
+  <table><tbody>{% for j in jobs %}<tr><td class="mono">{{ j.id }}</td><td class="mono">{{ j.user }}</td><td>{{ job_badge(j.state) }}</td></tr>{% else %}<tr><td class="empty">None in the queue.</td></tr>{% endfor %}</tbody></table>
+  {% endif %}
+</section>
+</div>
+{% if grp.cn != admin_group %}
+<section class="panel danger-zone">
+  <h2>Delete {{ 'project' if grp.project else 'group' }}</h2>
+  <p>{% if grp.project %}Removes the LDAP group and the Slurm account (refused while jobs are queued). The <code>$CFS</code> directory is kept.{% else %}Removes the LDAP group.{% endif %}</p>
+  <form method="post" class="inline" data-confirm="Delete {{ grp.cn }}?">{{ csrf() }}<input type="hidden" name="op" value="delete">
+    <label>Type “{{ grp.cn }}” to confirm <input type="text" name="confirm" required autocomplete="off"></label>
+    <button class="danger">Delete</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

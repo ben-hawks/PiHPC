@@ -1,0 +1,69 @@
+---
+# The head keeps users.oath; login nodes need a copy for pam_oath. A systemd
+# path unit pushes it over SSH whenever it changes, with a key that can do
+# nothing on the login node except replace that one file.
+- name: Sync key for the MFA secrets file
+  ansible.builtin.command:
+    cmd: ssh-keygen -q -t ed25519 -N '' -C tt-oath-sync -f /root/.ssh/tt_oath_sync
+    creates: /root/.ssh/tt_oath_sync
+
+- name: Read the sync public key
+  ansible.builtin.slurp:
+    src: /root/.ssh/tt_oath_sync.pub
+  register: tt_oath_sync_pub
+
+- name: Push script
+  ansible.builtin.copy:
+    dest: /usr/local/sbin/tt-oath-push
+    mode: "0750"
+    content: |
+      #!/bin/bash
+      # Managed by Ansible (Tiny Titan): copy users.oath to every login node
+      set -euo pipefail
+      rc=0
+      for host in {{ groups['login'] | difference([inventory_hostname]) | join(' ') }}; do
+          ssh -i /root/.ssh/tt_oath_sync -o BatchMode=yes -o ConnectTimeout=10 \
+              "root@${host}" < /etc/tinytitan/users.oath || { logger -p authpriv.err "tt-oath-push: ${host} failed"; rc=1; }
+      done
+      exit "$rc"
+
+- name: Push service, path trigger and timer
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.name }}"
+    mode: "0644"
+    content: "{{ item.content }}"
+  loop:
+    - name: tt-oath-push.service
+      content: |
+        [Unit]
+        Description=Copy the MFA secrets file to login nodes
+        [Service]
+        Type=oneshot
+        ExecStart=/usr/local/sbin/tt-oath-push
+    - name: tt-oath-push.path
+      content: |
+        [Unit]
+        Description=Push users.oath when tt-admin changes it
+        [Path]
+        PathChanged=/etc/tinytitan/users.oath
+        [Install]
+        WantedBy=multi-user.target
+    - name: tt-oath-push.timer
+      content: |
+        [Unit]
+        Description=Retry the users.oath push (login node was down)
+        [Timer]
+        OnBootSec=2min
+        OnUnitActiveSec=10min
+        [Install]
+        WantedBy=timers.target
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Push triggers enabled
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+  loop: [tt-oath-push.path, tt-oath-push.timer]

@@ -1,2 +1,120 @@
 ---
-[]
+# Web portal on the head node (status, My account, admin). The portal runs as
+# the unprivileged ttportal user; every change goes through sudo to tt-admin,
+# which checks the caller and writes an audit log. See portal/DEPLOY.md.
+- name: Portal packages
+  ansible.builtin.apt:
+    name: [python3-flask, python3-ldap3, python3-waitress, sudo, openssh-client, slurm-client, sssd-tools]
+    state: present
+
+- name: Portal service user (local, not in LDAP)
+  ansible.builtin.user:
+    name: ttportal
+    system: true
+    home: /var/lib/ttportal
+    create_home: true
+    shell: /usr/sbin/nologin
+    comment: Tiny Titan portal
+
+- name: Portal code directory
+  ansible.builtin.file:
+    path: "{{ tt_portal_lib }}"
+    state: directory
+    mode: "0755"
+
+- name: Portal code
+  ansible.posix.synchronize:
+    src: "{{ playbook_dir }}/../portal/ttportal"
+    dest: "{{ tt_portal_lib }}/"
+    delete: true
+    rsync_opts: ["--exclude=__pycache__", "--chmod=D0755,F0644", "--chown=root:root"]
+  notify: Restart ttportal
+
+- name: sshproxy client served by the portal
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../tools/sshproxy.sh"
+    dest: /usr/local/share/tinytitan/sshproxy.sh
+    mode: "0644"
+
+- name: Portal settings
+  ansible.builtin.template:
+    src: portal.ini.j2
+    dest: /etc/tinytitan/portal.ini
+    mode: "0644"
+  notify: Restart ttportal
+
+- name: Session signing secret (readable by ttportal only)
+  ansible.builtin.copy:
+    dest: /etc/tinytitan/portal.secret
+    content: "{{ tt_portal_secret }}\n"
+    owner: root
+    group: ttportal
+    mode: "0640"
+  no_log: true
+  notify: Restart ttportal
+
+- name: MFA secrets file on the head (tt-admin keeps it)
+  ansible.builtin.file:
+    path: /etc/tinytitan/users.oath
+    state: touch
+    mode: "0600"
+    access_time: preserve
+    modification_time: preserve
+
+- name: The portal's only privilege - sudo to tt-admin
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/ttportal
+    mode: "0440"
+    validate: visudo -cf %s
+    content: |
+      # Managed by Ansible (Tiny Titan)
+      Defaults:ttportal !requiretty
+      ttportal ALL=(root) NOPASSWD: /usr/local/sbin/tt-admin *
+      # Admins on the head can use the same helper directly (acts as SUDO_USER)
+      %{{ tt_admin_group }} ALL=(root) /usr/local/sbin/tt-admin *
+
+- name: Audit log rotation
+  ansible.builtin.copy:
+    dest: /etc/logrotate.d/tinytitan-audit
+    mode: "0644"
+    content: |
+      /var/log/tinytitan/audit.log {
+          weekly
+          rotate 52
+          compress
+          missingok
+          notifempty
+          create 0640 root adm
+      }
+
+- name: Portal systemd unit
+  ansible.builtin.template:
+    src: ttportal.service.j2
+    dest: /etc/systemd/system/ttportal.service
+    mode: "0644"
+  notify: Restart ttportal
+
+- name: nginx portal site (TLS)
+  ansible.builtin.template:
+    src: nginx-portal.conf.j2
+    dest: /etc/nginx/sites-available/tinytitan-portal
+    mode: "0644"
+  notify: Reload nginx for the portal
+
+- name: Enable the nginx portal site
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/tinytitan-portal
+    dest: /etc/nginx/sites-enabled/tinytitan-portal
+    state: link
+  notify: Reload nginx for the portal
+
+- name: Portal running
+  ansible.builtin.systemd:
+    name: ttportal
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: MFA secrets push to login nodes
+  ansible.builtin.import_tasks: oath_push.yml
+  when: groups['login'] | difference([inventory_hostname]) | length > 0

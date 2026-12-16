@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf with context %}
+{% block title %}Enroll MFA{% endblock %}
+{% block content %}
+<section class="panel">
+  <h1>Enroll an authenticator</h1>
+  <p class="muted">This code expires in {{ (enroll.expires_in // 60) }} minutes. Nothing changes until you confirm below.</p>
+  <div class="qr-wrap">
+    {{ qr_svg }}
+    <div>
+      <ol>
+        <li>Open your authenticator app and add an account by scanning the QR code.</li>
+        <li>No camera? Enter this secret manually (time-based, SHA1, 6 digits, 30 s):
+          <div class="secret" id="otp-secret">{{ secret_grouped }}</div>
+          <button type="button" class="small secondary" data-copy="otp-secret">Copy secret</button>
+        </li>
+        <li>Type the 6-digit code the app shows to confirm.</li>
+      </ol>
+      <form method="post" action="{{ url_for('account_mfa_confirm') }}" class="inline">{{ csrf() }}
+        <label>Code <input class="otp" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus></label>
+        <button type="submit">Confirm enrollment</button>
+      </form>
+      <details class="small"><summary>otpauth URI</summary><pre class="block" id="otp-uri">{{ enroll.uri }}</pre></details>
+    </div>
+  </div>
+</section>
+<p><a href="{{ url_for('account') }}#mfa">Cancel</a></p>
+{% endblock %}

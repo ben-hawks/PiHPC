@@ -1,0 +1,19 @@
+{
+ "meta": {"slurm": {"release": "24.11.5"}}, "errors": [], "warnings": [],
+ "jobs": [
+  {"account": "m0001", "array": {"job_id": 0, "task_id": {"set": false, "infinite": false, "number": 0}, "task": ""},
+   "exit_code": {"status": ["SIGNALED"], "return_code": {"set": true, "infinite": false, "number": 0}, "signal": {"id": {"set": true, "infinite": false, "number": 9}, "name": "KILL"}},
+   "job_id": 1999, "name": "oom-test", "nodes": "nid0003", "partition": "cpu", "qos": "debug",
+   "required": {"CPUs": 1, "memory_per_cpu": {"set": true, "infinite": false, "number": 256}},
+   "state": {"current": ["OUT_OF_MEMORY"], "reason": "None"},
+   "time": {"elapsed": 12, "end": 1730000012, "start": 1730000000, "submission": 1729999999, "limit": {"set": true, "infinite": false, "number": 30}},
+   "user": "alice", "allocation_nodes": 1},
+  {"account": "m0002", "array": {"job_id": 0, "task_id": {"set": false, "infinite": false, "number": 0}},
+   "exit_code": {"status": ["SUCCESS"], "return_code": {"set": true, "infinite": false, "number": 0}, "signal": {"id": {"set": false, "infinite": false, "number": 0}}},
+   "job_id": 2000, "name": "pibrot", "nodes": "login01", "partition": "vis", "qos": "interactive", "required": {"CPUs": 4},
+   "state": {"current": ["COMPLETED"], "reason": "None"},
+   "time": {"elapsed": 300, "end": 1730000300, "start": 1730000000, "submission": 1729999999, "limit": {"set": false, "infinite": true, "number": 0}},
+   "het": {"job_id": {"set": true, "infinite": false, "number": 2000}, "job_offset": {"set": true, "infinite": false, "number": 0}},
+   "user": "ttdemo", "allocation_nodes": 1}
+ ]
+}

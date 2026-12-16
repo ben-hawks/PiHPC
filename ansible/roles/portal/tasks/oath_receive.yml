@@ -1,0 +1,22 @@
+---
+# Login node side of the users.oath push (see oath_push.yml).
+- name: Receive script
+  ansible.builtin.copy:
+    dest: /usr/local/sbin/tt-oath-receive
+    mode: "0750"
+    content: |
+      #!/bin/bash
+      # Managed by Ansible (Tiny Titan): replace users.oath from stdin, atomically
+      set -euo pipefail
+      umask 077
+      tmp=$(mktemp /etc/tinytitan/.users.oath.XXXXXX)
+      cat > "$tmp"
+      mv -f "$tmp" /etc/tinytitan/users.oath
+
+- name: Authorize only the head's sync key, only for the receive script
+  ansible.builtin.copy:
+    dest: /etc/ssh/tt_oath_sync_keys
+    mode: "0644"
+    content: >-
+      restrict,from="{{ tt_head_ip }}",command="/usr/local/sbin/tt-oath-receive"
+      {{ hostvars[tt_head].tt_oath_sync_pub.content | b64decode | trim }}

@@ -1,0 +1,33 @@
+{% extends "admin_base.html" %}
+{% from "macros.html" import csrf with context %}
+{% block title %}Groups & projects{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Groups &amp; projects</h1><div class="muted">A project is an LDAP group, a Slurm account and a <code>$CFS</code> directory, as on NERSC (e.g. <code>m0001</code>).</div></div></div>
+<div class="grid two">
+<section class="panel">
+  <h2>All groups</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Name</th><th>Type</th><th class="num">GID</th><th class="num">Members</th><th>Description</th></tr></thead>
+    <tbody>{% for g in groups %}
+      <tr><td class="mono"><a href="{{ url_for('admin_group', name=g.cn) }}">{{ g.cn }}</a></td>
+          <td>{% if g.project %}<span class="badge s-run">project</span>{% else %}<span class="badge s-muted">group</span>{% endif %}</td>
+          <td class="num mono">{{ g.gidNumber }}</td><td class="num">{{ g.members|length }}</td><td class="small">{{ g.description }}</td></tr>
+    {% else %}<tr><td colspan="5" class="empty">No managed groups.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+<section class="panel">
+  <h2>Create</h2>
+  <form method="post" class="stack">{{ csrf() }}
+    <fieldset><legend>Type</legend>
+      <label class="check"><input type="radio" name="kind" value="project" checked> Project (LDAP group + Slurm account + $CFS)</label>
+      <label class="check"><input type="radio" name="kind" value="group"> Plain group</label>
+    </fieldset>
+    <label>Name <span class="hint">e.g. m0003</span><input type="text" name="name" required pattern="[a-z][a-z0-9_\-]{1,31}" autocapitalize="none" spellcheck="false"></label>
+    <label>Description <input type="text" name="description" maxlength="200"></label>
+    <label>Initial members <span class="hint">space- or comma-separated usernames</span><input type="text" name="members" list="userlist" autocapitalize="none" spellcheck="false"></label>
+    <datalist id="userlist">{% for u in users %}<option value="{{ u }}">{% endfor %}</datalist>
+    <button type="submit">Create</button>
+  </form>
+</section>
+</div>
+{% endblock %}

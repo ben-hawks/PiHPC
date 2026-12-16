@@ -81,6 +81,16 @@
   become: true
   roles: [portal]
 
+- name: MFA secrets copy on login nodes (pushed from the head)
+  hosts: login:!head
+  become: true
+  tasks:
+    - name: Receive side of the users.oath push
+      ansible.builtin.include_role:
+        name: portal
+        tasks_from: oath_receive.yml
+      when: hostvars[tt_head].tt_oath_sync_pub is defined   # head may be outside --limit
+
 - name: Demo kiosk on the vis node
   hosts: vis
   become: true
