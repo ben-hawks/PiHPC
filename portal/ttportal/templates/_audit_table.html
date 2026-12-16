@@ -1,0 +1,14 @@
+<div class="table-wrap"><table>
+  <thead><tr><th>Time (UTC)</th><th>Admin / user</th><th>Action</th><th>Arguments</th><th>Result</th></tr></thead>
+  <tbody>
+  {% for e in audit %}
+    <tr>
+      <td class="mono small nowrap">{{ e.ts|replace('T', ' ')|replace('Z', '') }}</td>
+      <td class="mono">{{ e.caller }}{% if e.via and e.via != 'root' and e.via != e.caller %} <span class="muted small">via {{ e.via }}</span>{% endif %}</td>
+      <td class="mono">{{ e.action }}</td>
+      <td class="json">{% for k, v in (e.args or {}).items() %}{{ k }}={{ v }}{{ ' ' if not loop.last }}{% endfor %}</td>
+      <td>{% if e.ok %}<span class="badge s-ok">ok</span>{% else %}<span class="badge s-bad">failed</span> <span class="small">{{ e.error }}</span>{% endif %}</td>
+    </tr>
+  {% else %}<tr><td colspan="5" class="empty">No audit entries yet.</td></tr>{% endfor %}
+  </tbody>
+</table></div>

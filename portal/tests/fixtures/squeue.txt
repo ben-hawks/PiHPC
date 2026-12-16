@@ -1,0 +1,6 @@
+13|13|bob|m0001|cpu|regular|PENDING|Resources||1|4|30:00|2026-12-16T21:15:28|2026-12-16T21:25:29|bob-big
+15|15|bob|m0001|cpu|debug|PENDING|JobHeldUser||1|1|5:00|2026-12-16T21:15:28|N/A|bob-held
+10|10|alice|m0001|cpu|debug|RUNNING|None|nid0001|1|1|10:00|2026-12-16T21:15:28|2026-12-16T21:15:29|hello-pi
+17|12_2|alice|m0001|cpu|regular|RUNNING|None|nid0001|1|1|5:00|2026-12-16T21:15:28|2026-12-16T21:15:32|array-demo
+12|12_3|alice|m0001|cpu|regular|RUNNING|None|nid0001|1|1|5:00|2026-12-16T21:15:28|2026-12-16T21:15:32|array-demo
+16|12_1|alice|m0001|cpu|regular|RUNNING|None|nid0001|1|1|5:00|2026-12-16T21:15:28|2026-12-16T21:15:29|array-demo

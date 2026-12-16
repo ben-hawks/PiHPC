@@ -1,0 +1,1279 @@
+{
+ "errors": [],
+ "jobs": [
+  {
+   "account": "m0001",
+   "allocation_nodes": 2,
+   "array": {
+    "job_id": 0,
+    "limits": {
+     "max": {
+      "running": {
+       "tasks": 0
+      }
+     }
+    },
+    "task": "",
+    "task_id": {
+     "infinite": false,
+     "number": 0,
+     "set": false
+    }
+   },
+   "association": {
+    "account": "m0001",
+    "cluster": "tinytitan",
+    "id": 7,
+    "partition": "",
+    "user": "bob"
+   },
+   "block": "",
+   "cluster": "tinytitan",
+   "comment": {
+    "administrator": "",
+    "job": "",
+    "system": ""
+   },
+   "constraints": "",
+   "container": "",
+   "derived_exit_code": {
+    "return_code": {
+     "infinite": false,
+     "number": 0,
+     "set": true
+    },
+    "signal": {
+     "id": {
+      "infinite": false,
+      "number": 0,
+      "set": false
+     },
+     "name": ""
+    },
+    "status": [
+     "SUCCESS"
+    ]
+   },
+   "exit_code": {
+    "return_code": {
+     "infinite": false,
+     "number": 0,
+     "set": true
+    },
+    "signal": {
+     "id": {
+      "infinite": false,
+      "number": 0,
+      "set": false
+     },
+     "name": ""
+    },
+    "status": [
+     "SUCCESS"
+    ]
+   },
+   "extra": "",
+   "failed_node": "nid0002",
+   "flags": [
+    "STARTED_ON_SCHEDULE",
+    "START_RECEIVED"
+   ],
+   "group": "bob",
+   "het": {
+    "job_id": 0,
+    "job_offset": {
+     "infinite": false,
+     "number": 0,
+     "set": false
+    }
+   },
+   "hold": false,
+   "job_id": 1,
+   "kill_request_user": "",
+   "licenses": "",
+   "mcs": {
+    "label": ""
+   },
+   "name": "bob-big",
+   "nodes": "nid[0001-0002]",
+   "partition": "cpu",
+   "priority": {
+    "infinite": false,
+    "number": 100,
+    "set": true
+   },
+   "qos": "regular",
+   "required": {
+    "CPUs": 2,
+    "memory_per_cpu": {
+     "infinite": false,
+     "number": 256,
+     "set": true
+    },
+    "memory_per_node": {
+     "infinite": false,
+     "number": 0,
+     "set": false
+    }
+   },
+   "reservation": {
+    "id": 0,
+    "name": ""
+   },
+   "script": "",
+   "state": {
+    "current": [
+     "NODE_FAIL"
+    ],
+    "reason": "None"
+   },
+   "steps": [],
+   "submit_line": "sbatch -J bob-big -q regular -N 2 -t 30 --wrap sleep 100",
+   "time": {
+    "elapsed": 26,
+    "eligible": 1797455664,
+    "end": 1797455691,
+    "limit": {
+     "infinite": false,
+     "number": 30,
+     "set": true
+    },
+    "start": 1797455665,
+    "submission": 1797455664,
+    "suspended": 0,
+    "system": {
+     "microseconds": 0,
+     "seconds": 0
+    },
+    "total": {
+     "microseconds": 0,
+     "seconds": 0
+    },
+    "user": {
+     "microseconds": 0,
+     "seconds": 0
+    }
+   },
+   "tres": {
+    "allocated": [
+     {
+      "count": 2,
+      "id": 1,
+      "name": "",
+      "type": "cpu"
+     },
+     {
+      "count": 512,
+      "id": 2,
+      "name": "",
+      "type": "mem"
+     },
+     {
+      "count": -2,
+      "id": 3,
+      "name": "",
+      "type": "energy"
+     },
+     {
+      "count": 2,
+      "id": 4,
+      "name": "",
+      "type": "node"
+     },
+     {
+      "count": 2,
+      "id": 5,
+      "name": "",
+      "type": "billing"
+     }
+    ],
+    "requested": [
+     {
+      "count": 2,
+      "id": 1,
+      "name": "",
+      "type": "cpu"
+     },
+     {
+      "count": 512,
+      "id": 2,
+      "name": "",
+      "type": "mem"
+     },
+     {
+      "count": 2,
+      "id": 4,
+      "name": "",
+      "type": "node"
+     },
+     {
+      "count": 2,
+      "id": 5,
+      "name": "",
+      "type": "billing"
+     }
+    ]
+   },
+   "used_gres": "",
+   "user": "bob",
+   "wckey": {
+    "flags": [],
+    "wckey": ""
+   },
+   "working_directory": "/global/homes/b/bob"
+  },
+  {
+   "account": "m0001",
+   "allocation_nodes": 1,
+   "array": {
+    "job_id": 0,
+    "limits": {
+     "max": {
+      "running": {
+       "tasks": 0
+      }
+     }
+    },
+    "task": "",
+    "task_id": {
+     "infinite": false,
+     "number": 0,
+     "set": false
+    }
+   },
+   "association": {
+    "account": "m0001",
+    "cluster": "tinytitan",
+    "id": 7,
+    "partition": "",
+    "user": "bob"
+   },
+   "block": "",
+   "cluster": "tinytitan",
+   "comment": {
+    "administrator": "",
+    "job": "",
+    "system": ""
+   },
+   "constraints": "",
+   "container": "",
+   "derived_exit_code": {
+    "return_code": {
+     "infinite": false,
+     "number": 0,
+     "set": true
+    },
+    "signal": {
+     "id": {
+      "infinite": false,
+      "number": 0,
+      "set": false
+     },
+     "name": ""
+    },
+    "status": [
+     "SUCCESS"
+    ]
+   },
+   "exit_code": {
+    "return_code": {
+     "infinite": false,
+     "number": 0,
+     "set": true
+    },
+    "signal": {
+     "id": {
+      "infinite": false,
+      "number": 0,
+      "set": false
+     },
+     "name": ""
+    },
+    "status": [
+     "SUCCESS"
+    ]
+   },
+   "extra": "",
+   "failed_node": "nid0002",
+   "flags": [
+    "STARTED_ON_SCHEDULE",
+    "START_RECEIVED"
+   ],
+   "group": "bob",
+   "het": {
+    "job_id": 0,
+    "job_offset": {
+     "infinite": false,
+     "number": 0,
+     "set": false
+    }
+   },
+   "hold": false,
+   "job_id": 2,
+   "kill_request_user": "",
+   "licenses": "",
+   "mcs": {
+    "label": ""
+   },
+   "name": "bob-fail",
+   "nodes": "nid0002",
+   "partition": "cpu",
+   "priority": {
+    "infinite": false,
+    "number": 1000,
+    "set": true
+   },
+   "qos": "debug",
+   "required": {
+    "CPUs": 1,
+    "memory_per_cpu": {
+     "infinite": false,
+     "number": 256,
+     "set": true
+    },
+    "memory_per_node": {
+     "infinite": false,
+     "number": 0,
+     "set": false
+    }
+   },
+   "reservation": {
+    "id": 0,
+    "name": ""
+   },
+   "script": "",
+   "state": {
+    "current": [
+     "NODE_FAIL"
+    ],
+    "reason": "None"
+   },
+   "steps": [],
+   "submit_line": "sbatch -J bob-fail -q debug -t 1 --wrap exit 3",
+   "time": {
+    "elapsed": 26,
+    "eligible": 1797455664,
+    "end": 1797455691,
+    "limit": {
+     "infinite": false,
+     "number": 1,
+     "set": true
+    },
+    "start": 1797455665,
+    "submission": 1797455664,
+    "suspended": 0,
+    "system": {
+     "microseconds": 0,
+     "seconds": 0
+    },
+    "total": {
+     "microseconds": 0,
+     "seconds": 0
+    },
+    "user": {
+     "microseconds": 0,
+     "seconds": 0
+    }
+   },
+   "tres": {
+    "allocated": [
+     {
+      "count": 1,
+      "id": 1,
+      "name": "",
+      "type": "cpu"
+     },
+     {
+      "count": 256,
+      "id": 2,
+      "name": "",
+      "type": "mem"
+     },
+     {
+      "count": 1,
+      "id": 4,
+      "name": "",
+      "type": "node"
+     },
+     {
+      "count": 1,
+      "id": 5,
+      "name": "",
+      "type": "billing"
+     }
+    ],
+    "requested": [
+     {
+      "count": 1,
+      "id": 1,
+      "name": "",
+      "type": "cpu"
+     },
+     {
+      "count": 256,
+      "id": 2,
+      "name": "",
+      "type": "mem"
+     },
+     {
+      "count": 1,
+      "id": 4,
+      "name": "",
+      "type": "node"
+     },
+     {
+      "count": 1,
+      "id": 5,
+      "name": "",
+      "type": "billing"
+     }
+    ]
+   },
+   "used_gres": "",
+   "user": "bob",
+   "wckey": {
+    "flags": [],
+    "wckey": ""
+   },
+   "working_directory": "/global/homes/b/bob"
+  },
+  {
+   "account": "m0001",
+   "allocation_nodes": 1,
+   "array": {
+    "job_id": 0,
+    "limits": {
+     "max": {
+      "running": {
+       "tasks": 0
+      }
+     }
+    },
+    "task": "",
+    "task_id": {
+     "infinite": false,
+     "number": 0,
+     "set": false
+    }
+   },
+   "association": {
+    "account": "m0001",
+    "cluster": "tinytitan",
+    "id": 6,
+    "partition": "",
+    "user": "alice"
+   },
+   "block": "",
+   "cluster": "tinytitan",
+   "comment": {
+    "administrator": "",
+    "job": "",
+    "system": ""
+   },
+   "constraints": "cpu",
+   "container": "",
+   "derived_exit_code": {
+    "return_code": {
+     "infinite": false,
+     "number": 0,
+     "set": true
+    },
+    "signal": {
+     "id": {
+      "infinite": false,
+      "number": 0,
+      "set": false
+     },
+     "name": ""
+    },
+    "status": [
+     "SUCCESS"
+    ]
+   },
+   "exit_code": {
+    "return_code": {
+     "infinite": false,
+     "number": 0,
+     "set": true
+    },
+    "signal": {
+     "id": {
+      "infinite": false,
+      "number": 0,
+      "set": false
+     },
+     "name": ""
+    },
+    "status": [
+     "SUCCESS"
+    ]
+   },
+   "extra": "",
+   "failed_node": "",
+   "flags": [
+    "STARTED_ON_SCHEDULE",
+    "START_RECEIVED"
+   ],
+   "group": "alice",
+   "het": {
+    "job_id": 0,
+    "job_offset": {
+     "infinite": false,
+     "number": 0,
+     "set": false
+    }
+   },
+   "hold": false,
+   "job_id": 3,
+   "kill_request_user": "",
+   "licenses": "",
+   "mcs": {
+    "label": ""
+   },
+   "name": "hello-pi",
+   "nodes": "nid0002",
+   "partition": "cpu",
+   "priority": {
+    "infinite": false,
+    "number": 1600,
+    "set": true
+   },
+   "qos": "debug",
+   "required": {
+    "CPUs": 1,
+    "memory_per_cpu": {
+     "infinite": false,
+     "number": 256,
+     "set": true
+    },
+    "memory_per_node": {
+     "infinite": false,
+     "number": 0,
+     "set": false
+    }
+   },
+   "reservation": {
+    "id": 0,
+    "name": ""
+   },
+   "script": "",
+   "state": {
+    "current": [
+     "CANCELLED"
+    ],
+    "reason": "None"
+   },
+   "steps": [],
+   "submit_line": "sbatch hello.sh",
+   "time": {
+    "elapsed": 11,
+    "eligible": 1797455691,
+    "end": 1797455704,
+    "limit": {
+     "infinite": false,
+     "number": 10,
+     "set": true
+    },
+    "start": 1797455693,
+    "submission": 1797455691,
+    "suspended": 0,
+    "system": {
+     "microseconds": 0,
+     "seconds": 0
+    },
+    "total": {
+     "microseconds": 0,
+     "seconds": 0
+    },
+    "user": {
+     "microseconds": 0,
+     "seconds": 0
+    }
+   },
+   "tres": {
+    "allocated": [
+     {
+      "count": 1,
+      "id": 1,
+      "name": "",
+      "type": "cpu"
+     },
+     {
+      "count": 256,
+      "id": 2,
+      "name": "",
+      "type": "mem"
+     },
+     {
+      "count": 1,
+      "id": 4,
+      "name": "",
+      "type": "node"
+     },
+     {
+      "count": 1,
+      "id": 5,
+      "name": "",
+      "type": "billing"
+     }
+    ],
+    "requested": [
+     {
+      "count": 1,
+      "id": 1,
+      "name": "",
+      "type": "cpu"
+     },
+     {
+      "count": 256,
+      "id": 2,
+      "name": "",
+      "type": "mem"
+     },
+     {
+      "count": 1,
+      "id": 4,
+      "name": "",
+      "type": "node"
+     },
+     {
+      "count": 1,
+      "id": 5,
+      "name": "",
+      "type": "billing"
+     }
+    ]
+   },
+   "used_gres": "",
+   "user": "alice",
+   "wckey": {
+    "flags": [],
+    "wckey": ""
+   },
+   "working_directory": "/global/homes/a/alice"
+  },
+  {
+   "account": "m0001",
+   "allocation_nodes": 1,
+   "array": {
+    "job_id": 0,
+    "limits": {
+     "max": {
+      "running": {
+       "tasks": 0
+      }
+     }
+    },
+    "task": "",
+    "task_id": {
+     "infinite": false,
+     "number": 0,
+     "set": false
+    }
+   },
+   "association": {
+    "account": "m0001",
+    "cluster": "tinytitan",
+    "id": 6,
+    "partition": "",
+    "user": "alice"
+   },
+   "block": "",
+   "cluster": "tinytitan",
+   "comment": {
+    "administrator": "",
+    "job": "",
+    "system": ""
+   },
+   "constraints": "",
+   "container": "",
+   "derived_exit_code": {
+    "return_code": {
+     "infinite": false,
+     "number": 0,
+     "set": true
+    },
+    "signal": {
+     "id": {
+      "infinite": false,
+      "number": 0,
+      "set": false
+     },
+     "name": ""
+    },
+    "status": [
+     "SUCCESS"
+    ]
+   },
+   "exit_code": {
+    "return_code": {
+     "infinite": false,
+     "number": 0,
+     "set": true
+    },
+    "signal": {
+     "id": {
+      "infinite": false,
+      "number": 0,
+      "set": false
+     },
+     "name": ""
+    },
+    "status": [
+     "SUCCESS"
+    ]
+   },
+   "extra": "",
+   "failed_node": "",
+   "flags": [
+    "STARTED_ON_SCHEDULE",
+    "START_RECEIVED"
+   ],
+   "group": "alice",
+   "het": {
+    "job_id": 0,
+    "job_offset": {
+     "infinite": false,
+     "number": 0,
+     "set": false
+    }
+   },
+   "hold": false,
+   "job_id": 4,
+   "kill_request_user": "",
+   "licenses": "",
+   "mcs": {
+    "label": ""
+   },
+   "name": "quick",
+   "nodes": "nid0002",
+   "partition": "cpu",
+   "priority": {
+    "infinite": false,
+    "number": 1600,
+    "set": true
+   },
+   "qos": "debug",
+   "required": {
+    "CPUs": 1,
+    "memory_per_cpu": {
+     "infinite": false,
+     "number": 256,
+     "set": true
+    },
+    "memory_per_node": {
+     "infinite": false,
+     "number": 0,
+     "set": false
+    }
+   },
+   "reservation": {
+    "id": 0,
+    "name": ""
+   },
+   "script": "",
+   "state": {
+    "current": [
+     "CANCELLED"
+    ],
+    "reason": "None"
+   },
+   "steps": [],
+   "submit_line": "sbatch -J quick -q debug -t 1 --wrap echo done",
+   "time": {
+    "elapsed": 11,
+    "eligible": 1797455691,
+    "end": 1797455704,
+    "limit": {
+     "infinite": false,
+     "number": 1,
+     "set": true
+    },
+    "start": 1797455693,
+    "submission": 1797455691,
+    "suspended": 0,
+    "system": {
+     "microseconds": 0,
+     "seconds": 0
+    },
+    "total": {
+     "microseconds": 0,
+     "seconds": 0
+    },
+    "user": {
+     "microseconds": 0,
+     "seconds": 0
+    }
+   },
+   "tres": {
+    "allocated": [
+     {
+      "count": 1,
+      "id": 1,
+      "name": "",
+      "type": "cpu"
+     },
+     {
+      "count": 256,
+      "id": 2,
+      "name": "",
+      "type": "mem"
+     },
+     {
+      "count": 1,
+      "id": 4,
+      "name": "",
+      "type": "node"
+     },
+     {
+      "count": 1,
+      "id": 5,
+      "name": "",
+      "type": "billing"
+     }
+    ],
+    "requested": [
+     {
+      "count": 1,
+      "id": 1,
+      "name": "",
+      "type": "cpu"
+     },
+     {
+      "count": 256,
+      "id": 2,
+      "name": "",
+      "type": "mem"
+     },
+     {
+      "count": 1,
+      "id": 4,
+      "name": "",
+      "type": "node"
+     },
+     {
+      "count": 1,
+      "id": 5,
+      "name": "",
+      "type": "billing"
+     }
+    ]
+   },
+   "used_gres": "",
+   "user": "alice",
+   "wckey": {
+    "flags": [],
+    "wckey": ""
+   },
+   "working_directory": "/global/homes/a/alice"
+  },
+  {
+   "account": "m0001",
+   "allocation_nodes": 0,
+   "array": {
+    "job_id": 0,
+    "limits": {
+     "max": {
+      "running": {
+       "tasks": 0
+      }
+     }
+    },
+    "task": "",
+    "task_id": {
+     "infinite": false,
+     "number": 0,
+     "set": false
+    }
+   },
+   "association": {
+    "account": "m0001",
+    "cluster": "tinytitan",
+    "id": 7,
+    "partition": "",
+    "user": "bob"
+   },
+   "block": "",
+   "cluster": "tinytitan",
+   "comment": {
+    "administrator": "",
+    "job": "",
+    "system": ""
+   },
+   "constraints": "",
+   "container": "",
+   "derived_exit_code": {
+    "return_code": {
+     "infinite": false,
+     "number": 0,
+     "set": true
+    },
+    "signal": {
+     "id": {
+      "infinite": false,
+      "number": 0,
+      "set": false
+     },
+     "name": ""
+    },
+    "status": [
+     "SUCCESS"
+    ]
+   },
+   "exit_code": {
+    "return_code": {
+     "infinite": false,
+     "number": 0,
+     "set": true
+    },
+    "signal": {
+     "id": {
+      "infinite": false,
+      "number": 0,
+      "set": false
+     },
+     "name": ""
+    },
+    "status": [
+     "SUCCESS"
+    ]
+   },
+   "extra": "",
+   "failed_node": "",
+   "flags": [
+    "START_RECEIVED"
+   ],
+   "group": "bob",
+   "het": {
+    "job_id": 0,
+    "job_offset": {
+     "infinite": false,
+     "number": 0,
+     "set": false
+    }
+   },
+   "hold": false,
+   "job_id": 6,
+   "kill_request_user": "",
+   "licenses": "",
+   "mcs": {
+    "label": ""
+   },
+   "name": "bob-big",
+   "nodes": "None assigned",
+   "partition": "cpu",
+   "priority": {
+    "infinite": false,
+    "number": 300,
+    "set": true
+   },
+   "qos": "regular",
+   "required": {
+    "CPUs": 2,
+    "memory_per_cpu": {
+     "infinite": false,
+     "number": 256,
+     "set": true
+    },
+    "memory_per_node": {
+     "infinite": false,
+     "number": 0,
+     "set": false
+    }
+   },
+   "reservation": {
+    "id": 0,
+    "name": ""
+   },
+   "script": "",
+   "state": {
+    "current": [
+     "CANCELLED"
+    ],
+    "reason": "ReqNodeNotAvail"
+   },
+   "steps": [],
+   "submit_line": "sbatch -J bob-big -q regular -N 2 -t 30 --wrap sleep 100",
+   "time": {
+    "elapsed": 0,
+    "eligible": 1797455691,
+    "end": 1797455704,
+    "limit": {
+     "infinite": false,
+     "number": 30,
+     "set": true
+    },
+    "start": 4294967294,
+    "submission": 1797455691,
+    "suspended": 0,
+    "system": {
+     "microseconds": 0,
+     "seconds": 0
+    },
+    "total": {
+     "microseconds": 0,
+     "seconds": 0
+    },
+    "user": {
+     "microseconds": 0,
+     "seconds": 0
+    }
+   },
+   "tres": {
+    "allocated": [],
+    "requested": [
+     {
+      "count": 2,
+      "id": 1,
+      "name": "",
+      "type": "cpu"
+     },
+     {
+      "count": 512,
+      "id": 2,
+      "name": "",
+      "type": "mem"
+     },
+     {
+      "count": 2,
+      "id": 4,
+      "name": "",
+      "type": "node"
+     },
+     {
+      "count": 2,
+      "id": 5,
+      "name": "",
+      "type": "billing"
+     }
+    ]
+   },
+   "used_gres": "",
+   "user": "bob",
+   "wckey": {
+    "flags": [],
+    "wckey": ""
+   },
+   "working_directory": "/global/homes/b/bob"
+  },
+  {
+   "account": "m0001",
+   "allocation_nodes": 0,
+   "array": {
+    "job_id": 0,
+    "limits": {
+     "max": {
+      "running": {
+       "tasks": 0
+      }
+     }
+    },
+    "task": "",
+    "task_id": {
+     "infinite": false,
+     "number": 0,
+     "set": false
+    }
+   },
+   "association": {
+    "account": "m0001",
+    "cluster": "tinytitan",
+    "id": 7,
+    "partition": "",
+    "user": "bob"
+   },
+   "block": "",
+   "cluster": "tinytitan",
+   "comment": {
+    "administrator": "",
+    "job": "",
+    "system": ""
+   },
+   "constraints": "",
+   "container": "",
+   "derived_exit_code": {
+    "return_code": {
+     "infinite": false,
+     "number": 0,
+     "set": true
+    },
+    "signal": {
+     "id": {
+      "infinite": false,
+      "number": 0,
+      "set": false
+     },
+     "name": ""
+    },
+    "status": [
+     "SUCCESS"
+    ]
+   },
+   "exit_code": {
+    "return_code": {
+     "infinite": false,
+     "number": 0,
+     "set": true
+    },
+    "signal": {
+     "id": {
+      "infinite": false,
+      "number": 0,
+      "set": false
+     },
+     "name": ""
+    },
+    "status": [
+     "SUCCESS"
+    ]
+   },
+   "extra": "",
+   "failed_node": "",
+   "flags": [
+    "START_RECEIVED"
+   ],
+   "group": "bob",
+   "het": {
+    "job_id": 0,
+    "job_offset": {
+     "infinite": false,
+     "number": 0,
+     "set": false
+    }
+   },
+   "hold": false,
+   "job_id": 7,
+   "kill_request_user": "",
+   "licenses": "",
+   "mcs": {
+    "label": ""
+   },
+   "name": "bob-wait",
+   "nodes": "None assigned",
+   "partition": "cpu",
+   "priority": {
+    "infinite": false,
+    "number": 300,
+    "set": true
+   },
+   "qos": "regular",
+   "required": {
+    "CPUs": 4,
+    "memory_per_cpu": {
+     "infinite": false,
+     "number": 256,
+     "set": true
+    },
+    "memory_per_node": {
+     "infinite": false,
+     "number": 0,
+     "set": false
+    }
+   },
+   "reservation": {
+    "id": 0,
+    "name": ""
+   },
+   "script": "",
+   "state": {
+    "current": [
+     "CANCELLED"
+    ],
+    "reason": "None"
+   },
+   "steps": [],
+   "submit_line": "sbatch -J bob-wait -q regular -t 30 -n 4 --wrap sleep 100",
+   "time": {
+    "elapsed": 0,
+    "eligible": 1797455691,
+    "end": 1797455704,
+    "limit": {
+     "infinite": false,
+     "number": 30,
+     "set": true
+    },
+    "start": 4294967294,
+    "submission": 1797455691,
+    "suspended": 0,
+    "system": {
+     "microseconds": 0,
+     "seconds": 0
+    },
+    "total": {
+     "microseconds": 0,
+     "seconds": 0
+    },
+    "user": {
+     "microseconds": 0,
+     "seconds": 0
+    }
+   },
+   "tres": {
+    "allocated": [],
+    "requested": [
+     {
+      "count": 4,
+      "id": 1,
+      "name": "",
+      "type": "cpu"
+     },
+     {
+      "count": 1024,
+      "id": 2,
+      "name": "",
+      "type": "mem"
+     },
+     {
+      "count": 1,
+      "id": 4,
+      "name": "",
+      "type": "node"
+     },
+     {
+      "count": 4,
+      "id": 5,
+      "name": "",
+      "type": "billing"
+     }
+    ]
+   },
+   "used_gres": "",
+   "user": "bob",
+   "wckey": {
+    "flags": [],
+    "wckey": ""
+   },
+   "working_directory": "/global/homes/b/bob"
+  }
+ ],
+ "meta": {
+  "client": {
+   "group": "root",
+   "source": "",
+   "user": "root"
+  },
+  "command": [
+   "sacct",
+   "-a",
+   "-X",
+   "--json",
+   "-S"
+  ],
+  "plugin": {
+   "accounting_storage": "accounting_storage/slurmdbd",
+   "data_parser": "data_parser/v0.0.40",
+   "name": "",
+   "type": ""
+  },
+  "slurm": {
+   "cluster": "tinytitan",
+   "release": "23.11.4",
+   "version": {
+    "major": "23",
+    "micro": "4",
+    "minor": "11"
+   }
+  }
+ },
+ "warnings": []
+}

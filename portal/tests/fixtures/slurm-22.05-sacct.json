@@ -1,0 +1,13 @@
+{
+ "meta": {"plugin": {"type": "openapi/v0.0.38"}, "Slurm": {"release": "22.05.8"}},
+ "errors": [],
+ "jobs": [
+  {"account": "m0001", "array": {"job_id": 0, "task_id": null, "task": null}, "exit_code": {"status": "SUCCESS", "return_code": 0},
+   "job_id": 90, "name": "hello", "nodes": "nid0001", "partition": "cpu", "qos": "debug", "required": {"CPUs": 1, "memory": 256},
+   "state": {"current": "COMPLETED", "reason": "None"}, "time": {"elapsed": 65, "end": 1700000065, "start": 1700000000, "submission": 1699999999, "limit": 10},
+   "user": "alice", "allocation_nodes": 1, "het": {"job_id": 0, "job_offset": null}},
+  {"account": "m0001", "array": {"job_id": 91, "task_id": 2}, "exit_code": {"status": "FAILED", "return_code": 3}, "job_id": 93, "name": "sweep",
+   "nodes": "nid0002", "partition": "cpu", "qos": "regular", "required": {"CPUs": 2}, "state": {"current": "FAILED", "reason": "NonZeroExitCode"},
+   "time": {"elapsed": 4000, "end": 1700004000, "start": 1700000000, "submission": 1699999999, "limit": 240}, "user": "bob", "allocation_nodes": 1}
+ ]
+}

@@ -1,0 +1,46 @@
+# Representative lines from prometheus-node-exporter 1.5 on a Raspberry Pi 4 (Raspberry Pi OS bookworm),
+# plus the textfile-collector metric written by the Tiny Titan Ansible role.
+# HELP node_cpu_seconds_total Seconds the CPUs spent in each mode.
+# TYPE node_cpu_seconds_total counter
+node_cpu_seconds_total{cpu="0",mode="idle"} 1000
+node_cpu_seconds_total{cpu="0",mode="iowait"} 10
+node_cpu_seconds_total{cpu="0",mode="irq"} 0
+node_cpu_seconds_total{cpu="0",mode="nice"} 0
+node_cpu_seconds_total{cpu="0",mode="softirq"} 5
+node_cpu_seconds_total{cpu="0",mode="steal"} 0
+node_cpu_seconds_total{cpu="0",mode="system"} 40
+node_cpu_seconds_total{cpu="0",mode="user"} 145
+node_cpu_seconds_total{cpu="1",mode="idle"} 1100
+node_cpu_seconds_total{cpu="1",mode="iowait"} 0
+node_cpu_seconds_total{cpu="1",mode="system"} 30
+node_cpu_seconds_total{cpu="1",mode="user"} 70
+# HELP node_memory_MemTotal_bytes Memory information field MemTotal_bytes.
+# TYPE node_memory_MemTotal_bytes gauge
+node_memory_MemTotal_bytes 3.976318976e+09
+# TYPE node_memory_MemAvailable_bytes gauge
+node_memory_MemAvailable_bytes 2.976318976e+09
+# TYPE node_load1 gauge
+node_load1 1.25
+node_load5 0.9
+# TYPE node_hwmon_temp_celsius gauge
+node_hwmon_temp_celsius{chip="thermal_thermal_zone0",sensor="temp0"} 51.121
+node_hwmon_temp_celsius{chip="thermal_thermal_zone0",sensor="temp1"} 51.121
+node_hwmon_temp_celsius{chip="1000120000_pcie_1f000c8000_adc_hwmon",sensor="temp1"} 38.5
+# TYPE node_thermal_zone_temp gauge
+node_thermal_zone_temp{type="cpu-thermal",zone="0"} 51.6
+# TYPE node_hwmon_in_lcrit_alarm_volts gauge
+node_hwmon_in_lcrit_alarm_volts{chip="soc:firmware_raspberrypi",sensor="in0"} 0
+# TYPE node_cpu_scaling_frequency_hertz gauge
+node_cpu_scaling_frequency_hertz{cpu="0"} 1.5e+09
+node_cpu_scaling_frequency_hertz{cpu="1"} 6e+08
+# TYPE node_filesystem_size_bytes gauge
+node_filesystem_size_bytes{device="/dev/mmcblk0p2",fstype="ext4",mountpoint="/"} 3.1e+10
+node_filesystem_avail_bytes{device="/dev/mmcblk0p2",fstype="ext4",mountpoint="/"} 2.1e+10
+node_filesystem_size_bytes{device="/dev/sda1",fstype="ext4",mountpoint="/global"} 1.0e+12
+node_filesystem_avail_bytes{device="/dev/sda1",fstype="ext4",mountpoint="/global"} 7.5e+11
+node_filesystem_size_bytes{device="/dev/sda2",fstype="ext4",mountpoint="/pscratch"} 5.0e+11
+node_filesystem_avail_bytes{device="/dev/sda2",fstype="ext4",mountpoint="/pscratch"} 4.0e+11
+# HELP tinytitan_throttled vcgencmd get_throttled bitmask (decimal; 0x50005 here)
+# TYPE tinytitan_throttled gauge
+tinytitan_throttled 327685
+node_label_escape{path="a \"quoted\" \\ value"} 1

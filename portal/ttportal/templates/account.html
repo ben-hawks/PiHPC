@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf, job_badge, ts with context %}
+{% block title %}My account{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ info.name or info.uid }}</h1><div class="muted mono">{{ info.uid }}</div></div>
+</div>
+{% if not mfa %}
+<div class="banner warn"><strong>MFA is not enabled.</strong> Logging in to the login nodes with a password requires a one-time password; <a href="#mfa">enroll an authenticator app</a> now.</div>
+{% endif %}
+{% if slurm_error %}<div class="banner warn">Slurm accounting is unavailable: {{ slurm_error }}</div>{% endif %}
+
+<div class="grid two">
+  <section class="panel" id="profile">
+    <h2>Profile</h2>
+    <dl class="kv">
+      <dt>Username</dt><dd class="mono">{{ info.uid }}</dd>
+      <dt>UID / GID</dt><dd class="mono">{{ info.uidNumber }} / {{ info.gidNumber }}</dd>
+      <dt>Email</dt><dd>{{ info.mail or '—' }}</dd>
+      <dt>Shell</dt><dd class="mono">{{ info.shell }}</dd>
+      <dt><code>$HOME</code></dt><dd class="mono">{{ info.home }}</dd>
+      <dt><code>$SCRATCH</code></dt><dd class="mono">/pscratch/sd/{{ info.uid[0] }}/{{ info.uid }}</dd>
+      <dt>MFA</dt><dd>{% if mfa %}<span class="badge s-ok">enrolled</span>{% else %}<span class="badge s-warn">not enrolled</span>{% endif %}</dd>
+      <dt>Default project</dt><dd class="mono">{{ default_account or info.default_project or '—' }}</dd>
+    </dl>
+  </section>
+
+  <section class="panel" id="projects">
+    <h2>Projects &amp; usage</h2>
+    {% set projects = groups|selectattr('project')|list %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Project</th><th>Description</th><th>QOS</th><th class="num">Jobs (30 d)</th><th class="num">CPU-hours (30 d)</th><th></th></tr></thead>
+      <tbody>
+      {% for p in projects %}
+        {% set assoc = assocs|selectattr('account', 'equalto', p.cn)|first %}
+        {% set use = usage|selectattr('account', 'equalto', p.cn)|first %}
+        <tr>
+          <td class="mono"><strong>{{ p.cn }}</strong> {% if p.cn == default_account %}<span class="tag">default</span>{% endif %}</td>
+          <td class="small">{{ p.description }}</td>
+          <td class="small">{% if assoc %}{% for q in assoc.qos.split(',') %}<span class="tag">{{ q }}</span>{% endfor %}{% else %}—{% endif %}</td>
+          <td class="num">{{ use.jobs if use else 0 }}</td>
+          <td class="num">{{ '%.2f'|format(use.cpu_hours) if use else '0.00' }}</td>
+          <td>{% if p.cn != default_account %}<form method="post" action="{{ url_for('account_default_project') }}">{{ csrf() }}<input type="hidden" name="project" value="{{ p.cn }}"><button class="small secondary">Make default</button></form>{% endif %}</td>
+        </tr>
+      {% else %}<tr><td colspan="6" class="empty">You are not a member of any project. Ask an administrator to add you.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+    {% set others = groups|rejectattr('project')|list %}
+    {% if others %}<p class="small muted">Other groups: {% for g in others %}<span class="tag">{{ g.cn }}</span>{% endfor %}</p>{% endif %}
+    {% if fairshare %}
+    <h3>Fairshare (<code>sshare</code>)</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Account</th><th class="num">Raw usage</th><th class="num">Effective usage</th><th class="num">FairShare</th></tr></thead>
+      <tbody>{% for f in fairshare %}<tr><td class="mono">{{ f.account }}</td><td class="num">{{ f.raw_usage }}</td><td class="num">{{ f.effective_usage }}</td><td class="num">{{ f.fairshare }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+  </section>
+</div>
+
+<section class="panel" id="jobs">
+  <h2>My jobs <span class="muted small">{{ jobs|length }} in the queue</span></h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Job ID</th><th>Name</th><th>Account</th><th>Partition</th><th>QOS</th><th>State</th><th class="num">Nodes</th><th class="num">Elapsed</th><th class="num">Limit</th><th>Nodelist (reason)</th><th>Actions</th></tr></thead>
+    <tbody>
+    {% for j in jobs %}
+      <tr>
+        <td class="mono">{{ j.id }}</td><td>{{ j.name }}</td><td class="mono">{{ j.account }}</td><td>{{ j.partition }}</td><td>{{ j.qos }}</td>
+        <td>{{ job_badge(j.state) }}</td><td class="num">{{ j.node_count }}</td><td class="num mono">{{ j.elapsed_str }}</td><td class="num mono">{{ j.time_limit }}</td>
+        <td class="mono small">{% if j.state == 'PENDING' %}{{ '(' ~ j.reason ~ ')' if j.reason }}{% else %}{{ j.nodes }}{% endif %}</td>
+        <td><div class="actions">
+          <form method="post" action="{{ url_for('account_job') }}" data-confirm="Cancel job {{ j.id }}?">{{ csrf() }}<input type="hidden" name="job_id" value="{{ j.id }}"><input type="hidden" name="action" value="cancel"><button class="small danger secondary">Cancel</button></form>
+          {% if j.state == 'PENDING' %}
+            {% if j.reason in ('JobHeldUser', 'JobHeldAdmin') %}
+            <form method="post" action="{{ url_for('account_job') }}">{{ csrf() }}<input type="hidden" name="job_id" value="{{ j.id }}"><input type="hidden" name="action" value="release"><button class="small secondary">Release</button></form>
+            {% else %}
+            <form method="post" action="{{ url_for('account_job') }}">{{ csrf() }}<input type="hidden" name="job_id" value="{{ j.id }}"><input type="hidden" name="action" value="hold"><button class="small secondary">Hold</button></form>
+            {% endif %}
+          {% endif %}
+        </div></td>
+      </tr>
+    {% else %}<tr><td colspan="11" class="empty">No jobs in the queue. Submit one from a login node with <code>sbatch -C cpu -q debug job.sh</code>.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  {% if history %}
+  <h3>Finished in the last 7 days</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Job ID</th><th>Name</th><th>Account</th><th>State</th><th>Exit</th><th class="num">Elapsed</th><th>Ended</th><th>Nodes</th></tr></thead>
+    <tbody>{% for j in history %}<tr><td class="mono">{{ j.id }}</td><td>{{ j.name }}</td><td class="mono">{{ j.account }}</td><td>{{ job_badge(j.state) }}</td><td class="mono">{{ j.exit_code }}</td><td class="num mono">{{ j.elapsed_str }}</td><td class="nowrap">{{ ts(j.end_time) }}</td><td class="mono small">{{ j.nodes }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+</section>
+
+<div class="grid three">
+  <section class="panel" id="mfa">
+    <h2>Multi-factor authentication</h2>
+    {% if mfa %}
+      <p><span class="badge s-ok">enrolled</span> Your account is protected with a TOTP authenticator.</p>
+      <p class="small muted">To move to a new device, enter a current code and enroll again. Lost your device? Ask an administrator to reset MFA.</p>
+      <form method="post" action="{{ url_for('account_mfa_begin') }}" class="stack">{{ csrf() }}
+        <label>Current one-time password <input class="otp" type="text" name="current_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code"></label>
+        <button type="submit" class="secondary">Replace authenticator</button>
+      </form>
+    {% else %}
+      <p>Use any TOTP app (FreeOTP, Aegis, Google Authenticator, a password manager…). You will scan a QR code and confirm with one code.</p>
+      <form method="post" action="{{ url_for('account_mfa_begin') }}">{{ csrf() }}<button type="submit">Enroll an authenticator</button></form>
+    {% endif %}
+  </section>
+
+  <section class="panel" id="ssh">
+    <h2>SSH access (sshproxy)</h2>
+    <p>Get a 24-hour SSH certificate so you only enter your password and one-time password once a day, as with NERSC's sshproxy.</p>
+    <p><a class="btn" href="{{ url_for('account_sshproxy') }}">Get a certificate</a> <a class="btn secondary" href="{{ url_for('sshproxy_script') }}">Download sshproxy.sh</a></p>
+    <pre class="block small">./sshproxy.sh -u {{ info.uid }}
+ssh -i ~/.ssh/tinytitan {{ info.uid }}@login01</pre>
+  </section>
+
+  <section class="panel" id="password">
+    <h2>Change password</h2>
+    <form method="post" action="{{ url_for('account_password') }}" class="stack">{{ csrf() }}
+      <label>Current password <input type="password" name="old_password" autocomplete="current-password" required></label>
+      <label>New password <span class="hint">At least 10 characters with 3 of: lower, upper, digit, symbol — or a 16+ character passphrase.</span><input type="password" name="new_password" autocomplete="new-password" required minlength="10"></label>
+      <label>Confirm new password <input type="password" name="confirm_password" autocomplete="new-password" required minlength="10"></label>
+      <button type="submit">Change password</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

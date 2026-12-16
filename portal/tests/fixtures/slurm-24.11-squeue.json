@@ -1,0 +1,21 @@
+{
+ "meta": {"plugin": {"type": "", "name": "", "data_parser": "data_parser/v0.0.42", "accounting_storage": ""}, "slurm": {"version": {"major": "24", "micro": "5", "minor": "11"}, "release": "24.11.5"}},
+ "errors": [], "warnings": [],
+ "jobs": [
+  {"account": "m0001", "array_job_id": {"set": true, "infinite": false, "number": 0}, "array_task_id": {"set": false, "infinite": false, "number": 0},
+   "cpus": {"set": true, "infinite": false, "number": 8}, "job_id": 2001, "job_state": ["RUNNING"], "name": "mpi-pi", "node_count": {"set": true, "infinite": false, "number": 2},
+   "nodes": "nid[0003-0004]", "partition": "cpu", "qos": "regular", "start_time": {"set": true, "infinite": false, "number": 1730000000},
+   "submit_time": {"set": true, "infinite": false, "number": 1729999990}, "end_time": {"set": true, "infinite": false, "number": 1730014400},
+   "state_reason": "None", "time_limit": {"set": true, "infinite": false, "number": 240}, "user_name": "alice",
+   "het_job_id": {"set": true, "infinite": false, "number": 0}, "het_job_offset": {"set": false, "infinite": false, "number": 0}},
+  {"account": "m0002", "array_job_id": {"set": true, "infinite": false, "number": 2002}, "array_task_id": {"set": true, "infinite": false, "number": 7},
+   "cpus": {"set": true, "infinite": false, "number": 1}, "job_id": 2010, "job_state": ["PENDING", "REQUEUED"], "name": "sweep",
+   "node_count": {"set": true, "infinite": false, "number": 1}, "nodes": "", "partition": "cpu", "qos": "shared",
+   "start_time": {"set": true, "infinite": false, "number": 0}, "submit_time": {"set": true, "infinite": false, "number": 1729999995},
+   "state_reason": "BeginTime", "time_limit": {"set": false, "infinite": true, "number": 0}, "user_name": "bob"},
+  {"account": "m0001", "job_id": 2020, "job_state": ["RUNNING"], "name": "kiosk-render", "partition": "vis", "qos": "interactive", "nodes": "login01",
+   "cpus": {"set": true, "infinite": false, "number": 1}, "node_count": {"set": true, "infinite": false, "number": 1},
+   "het_job_id": {"set": true, "infinite": false, "number": 2020}, "het_job_offset": {"set": true, "infinite": false, "number": 1},
+   "start_time": {"set": true, "infinite": false, "number": 1730000050}, "time_limit": {"set": true, "infinite": false, "number": 120}, "user_name": "ttdemo"}
+ ]
+}

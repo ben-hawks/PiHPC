@@ -1,0 +1,17 @@
+{
+ "meta": {"slurm": {"release": "24.11.5"}},
+ "errors": [], "warnings": [],
+ "nodes": [
+  {"architecture": "aarch64", "boot_time": {"set": true, "infinite": false, "number": 1729900000}, "cpus": 4, "alloc_cpus": 2,
+   "cpu_load": 205, "features": ["cpu"], "active_features": ["cpu"], "name": "nid0003", "partitions": ["cpu"], "real_memory": 3700,
+   "alloc_memory": 512, "free_mem": {"set": true, "infinite": false, "number": 2900}, "reason": "", "reason_changed_at": {"set": false, "infinite": false, "number": 0},
+   "state": ["MIXED"]},
+  {"architecture": "aarch64", "cpus": 4, "alloc_cpus": 4, "cpu_load": 400, "features": ["cpu"], "active_features": ["cpu"], "name": "nid0004",
+   "partitions": ["cpu"], "real_memory": 3700, "alloc_memory": 3700, "free_mem": {"set": true, "infinite": false, "number": 100},
+   "reason": "thermal throttling", "reason_changed_at": {"set": true, "infinite": false, "number": 1730000000}, "reason_set_by_user": "root",
+   "state": ["ALLOCATED", "DRAIN"]},
+  {"architecture": "aarch64", "cpus": 4, "alloc_cpus": 0, "cpu_load": 0, "features": ["cpu", "vis"], "active_features": ["cpu", "vis"], "name": "login01",
+   "partitions": ["vis"], "real_memory": 7600, "state": ["IDLE", "COMPLETING"]},
+  {"architecture": "aarch64", "cpus": 4, "name": "nid0005", "partitions": ["cpu"], "state": ["DOWN", "DRAIN", "NOT_RESPONDING"], "reason": "Kill task failed"}
+ ]
+}

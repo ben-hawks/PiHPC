@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}System status{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>System status</h1>
+    <div class="muted">Live state of the <span class="mono">{{ cluster_name }}</span> nodes, queue and filesystems.</div>
+  </div>
+  <div id="updated" class="updated" aria-live="polite">Loading…</div>
+</div>
+<noscript><div class="banner warn">This page needs JavaScript to load live data. Raw data: <a href="{{ url_for('api_status') }}">/api/status</a></div></noscript>
+<div id="status-root">
+  <div id="errors"></div>
+  <section class="tiles" id="summary" aria-label="Cluster summary"></section>
+
+  <section class="panel" aria-labelledby="h-nodes">
+    <h2 id="h-nodes">Nodes
+      <span class="legend" aria-label="Legend">
+        <span class="badge s-ok">idle</span><span class="badge s-mix">mixed</span><span class="badge s-run">alloc</span><span class="badge s-warn">drained</span><span class="badge s-bad">down</span><span class="badge s-muted">service</span>
+      </span>
+    </h2>
+    <div class="nodes" id="nodes"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-queue">
+    <h2 id="h-queue">Queue <span class="muted small" id="queue-count"></span></h2>
+    {% if not current_user %}<p class="muted small">Sign in to see user and job names.</p>{% endif %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Job ID</th><th>User</th><th>Name</th><th>Partition</th><th>QOS</th><th>State</th><th class="num">Nodes</th><th class="num">CPUs</th><th class="num">Elapsed</th><th class="num">Limit</th><th>Nodelist (reason)</th></tr></thead>
+      <tbody id="queue-body"></tbody>
+    </table></div>
+  </section>
+
+  <div class="grid two">
+    <section class="panel" aria-labelledby="h-parts">
+      <h2 id="h-parts">Partitions</h2>
+      <p class="muted small">Submit with <code>-C cpu</code> or <code>-C vis</code> and a QOS (<code>-q debug</code>); the partition is chosen for you, as on Perlmutter.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Partition</th><th>State</th><th class="num">Nodes</th><th class="num">CPUs</th><th>Max time</th><th>Nodes</th></tr></thead>
+        <tbody id="partitions-body"></tbody>
+      </table></div>
+    </section>
+    <section class="panel" aria-labelledby="h-qos">
+      <h2 id="h-qos">Quality of service</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>QOS</th><th class="num">Priority</th><th>Max wall</th><th>Limits</th><th>Notes</th></tr></thead>
+        <tbody id="qos-body"></tbody>
+      </table></div>
+    </section>
+  </div>
+
+  <div class="grid two">
+    <section class="panel" aria-labelledby="h-hist">
+      <h2 id="h-hist">Recently finished jobs</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Job ID</th><th>User</th><th>Name</th><th>Partition</th><th>State</th><th>Exit</th><th class="num">Elapsed</th><th>Ended</th></tr></thead>
+        <tbody id="history-body"></tbody>
+      </table></div>
+    </section>
+    <section class="panel" id="filesystems" aria-labelledby="h-fs">
+      <h2 id="h-fs">Filesystems</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Path</th><th>Mount</th><th>Usage</th><th class="num">%</th><th class="num">Used / size</th></tr></thead>
+        <tbody id="fs-body"></tbody>
+      </table></div>
+      <h3>Licenses</h3>
+      <div id="licenses"></div>
+    </section>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='status.js') }}?v={{ version }}"></script>{% endblock %}

@@ -1,0 +1,18 @@
+{
+ "meta": {"plugin": {"type": "openapi/v0.0.38", "name": "Slurm OpenAPI v0.0.38"}, "Slurm": {"version": {"major": 22, "micro": 8, "minor": 5}, "release": "22.05.8"}},
+ "errors": [],
+ "jobs": [
+  {"account": "m0001", "array_job_id": 0, "array_task_id": null, "array_task_string": "", "cpus": 4, "job_id": 101, "job_state": "RUNNING",
+   "name": "sph-demo", "node_count": 2, "nodes": "nid[0001-0002]", "partition": "cpu", "qos": "debug", "start_time": 1700000000,
+   "submit_time": 1699999990, "end_time": 1700001800, "state_reason": "None", "time_limit": 30, "user_name": "alice", "het_job_id": 0, "het_job_offset": 0},
+  {"account": "m0002", "array_job_id": 102, "array_task_id": 3, "cpus": 1, "job_id": 105, "job_state": "PENDING", "name": "sweep",
+   "node_count": 1, "nodes": "", "partition": "cpu", "qos": "regular", "start_time": 0, "submit_time": 1699999995, "state_reason": "Priority",
+   "time_limit": 240, "user_name": "bob"},
+  {"account": "m0001", "array_job_id": 0, "array_task_id": null, "cpus": 1, "job_id": 110, "job_state": "COMPLETED", "name": "old",
+   "node_count": 1, "nodes": "nid0001", "partition": "cpu", "qos": "debug", "start_time": 1699990000, "submit_time": 1699990000,
+   "state_reason": "None", "time_limit": 5, "user_name": "bob"},
+  {"account": "m0001", "array_job_id": 0, "cpus": 2, "job_id": 120, "job_state": "RUNNING", "name": "pibrot-render", "node_count": 1,
+   "nodes": "login01", "partition": "vis", "qos": "interactive", "start_time": 1700000100, "submit_time": 1700000090,
+   "state_reason": "None", "time_limit": 4294967294, "user_name": "ttdemo", "het_job_id": 120, "het_job_offset": 0}
+ ]
+}

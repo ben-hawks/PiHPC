@@ -1,0 +1,16 @@
+{% extends "admin_base.html" %}
+{% block title %}Admin{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Administration</h1><div class="muted">Every change made here is executed by <code>tt-admin</code> and recorded in the audit log.</div></div></div>
+{% if errors %}<div class="banner warn"><strong>Collector errors:</strong> {% for k, v in errors.items() %}{{ k }}: {{ v }}{{ '; ' if not loop.last }}{% endfor %}</div>{% endif %}
+<section class="tiles">
+  <a class="tile" href="{{ url_for('admin_users') }}"><div class="label">Users</div><div class="value">{{ n_users }}</div><div class="note">{{ n_locked }} locked</div></a>
+  <a class="tile" href="{{ url_for('admin_groups') }}"><div class="label">Projects</div><div class="value">{{ n_projects }}</div><div class="note">{{ n_groups }} other groups</div></a>
+  <a class="tile" href="{{ url_for('admin_jobs') }}"><div class="label">Jobs</div><div class="value">{{ summary.jobs_running }}<span class="of"> running</span></div><div class="note">{{ summary.jobs_pending }} pending</div></a>
+  <a class="tile {{ 'warn' if summary.nodes_drain or summary.nodes_down }}" href="{{ url_for('admin_nodes') }}"><div class="label">Nodes</div><div class="value">{{ summary.nodes_total - summary.nodes_down - summary.nodes_drain }}<span class="of"> / {{ summary.nodes_total }} in service</span></div><div class="note">{{ summary.nodes_drain }} drained · {{ summary.nodes_down }} down</div></a>
+</section>
+<section class="panel">
+  <h2>Recent audit log <a class="small" href="{{ url_for('admin_audit') }}">View all</a></h2>
+  {% include "_audit_table.html" %}
+</section>
+{% endblock %}

@@ -1,0 +1,83 @@
+{% extends "admin_base.html" %}
+{% from "macros.html" import csrf, job_badge with context %}
+{% block title %}{{ info.uid }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ info.name }} <span class="muted mono">{{ info.uid }}</span></h1>
+  <div>{% if info.locked %}<span class="badge s-bad">locked</span>{% else %}<span class="badge s-ok">active</span>{% endif %}
+       {% if mfa %}<span class="badge s-ok">MFA enrolled</span>{% elif mfa is none %}<span class="badge s-muted">MFA unknown</span>{% else %}<span class="badge s-warn">no MFA</span>{% endif %}</div></div>
+  <a href="{{ url_for('admin_users') }}">← All users</a>
+</div>
+{% if slurm_err %}<div class="banner warn">Slurm: {{ slurm_err }}</div>{% endif %}
+<div class="grid three">
+  <section class="panel">
+    <h2>Account</h2>
+    <dl class="kv">
+      <dt>UID / GID</dt><dd class="mono">{{ info.uidNumber }} / {{ info.gidNumber }}</dd>
+      <dt>Home</dt><dd class="mono small">{{ info.home }}</dd>
+      <dt>Shell</dt><dd class="mono">{{ info.shell }}</dd>
+      <dt>Email</dt><dd>{{ info.mail or '—' }}</dd>
+      <dt>Default project</dt><dd class="mono">{{ info.default_project or '—' }}</dd>
+    </dl>
+    <h3>Edit profile</h3>
+    <form method="post" action="{{ url_for('admin_user_action', user=info.uid, action='profile') }}" class="stack">{{ csrf() }}
+      <label>Full name <input type="text" name="name" value="{{ info.name }}" maxlength="64"></label>
+      <label>Email <input type="email" name="email" value="{{ info.mail }}"></label>
+      <label>Shell <input type="text" name="shell" value="{{ info.shell }}"></label>
+      <button class="secondary">Save profile</button>
+    </form>
+  </section>
+  <section class="panel">
+    <h2>Credentials</h2>
+    <div class="actions">
+    {% if info.locked %}
+      <form method="post" action="{{ url_for('admin_user_action', user=info.uid, action='unlock') }}">{{ csrf() }}<button>Unlock account</button></form>
+    {% else %}
+      <form method="post" action="{{ url_for('admin_user_action', user=info.uid, action='lock') }}" data-confirm="Lock {{ info.uid }}? They will not be able to log in.">{{ csrf() }}<button class="danger secondary">Lock account</button></form>
+    {% endif %}
+      <form method="post" action="{{ url_for('admin_user_action', user=info.uid, action='mfa-reset') }}" data-confirm="Reset MFA for {{ info.uid }}?">{{ csrf() }}<button class="secondary">Reset MFA</button></form>
+    </div>
+    <h3>Reset password</h3>
+    <form method="post" action="{{ url_for('admin_user_action', user=info.uid, action='password') }}" class="stack">{{ csrf() }}
+      <label>New password <input type="password" name="password" autocomplete="new-password" required></label>
+      <button class="secondary">Set password</button>
+    </form>
+  </section>
+  <section class="panel">
+    <h2>Groups &amp; projects</h2>
+    <table><tbody>
+    {% for g in groups %}
+      <tr><td class="mono"><a href="{{ url_for('admin_group', name=g.cn) }}">{{ g.cn }}</a> {% if g.project %}<span class="tag">project</span>{% endif %}{% if g.cn == info.default_project %} <span class="tag">default</span>{% endif %}</td>
+      <td class="right"><div class="actions">
+        {% if g.project and g.cn != info.default_project %}<form method="post" action="{{ url_for('admin_user_action', user=info.uid, action='default-project') }}">{{ csrf() }}<input type="hidden" name="project" value="{{ g.cn }}"><button class="small secondary">Make default</button></form>{% endif %}
+        <form method="post" action="{{ url_for('admin_user_action', user=info.uid, action='membership') }}">{{ csrf() }}<input type="hidden" name="group" value="{{ g.cn }}"><input type="hidden" name="op" value="remove"><button class="small danger secondary">Remove</button></form>
+      </div></td></tr>
+    {% else %}<tr><td class="empty">No memberships.</td></tr>{% endfor %}
+    </tbody></table>
+    <form method="post" action="{{ url_for('admin_user_action', user=info.uid, action='membership') }}" class="inline">{{ csrf() }}
+      <input type="hidden" name="op" value="add">
+      <label>Add to <select name="group">{% for g in all_groups if g.cn not in groups|map(attribute='cn')|list %}<option value="{{ g.cn }}">{{ g.cn }}{{ ' (project)' if g.project }}</option>{% endfor %}</select></label>
+      <button class="secondary">Add</button>
+    </form>
+    {% if assocs %}<h3>Slurm associations</h3>
+    <table><thead><tr><th>Account</th><th>QOS</th></tr></thead><tbody>{% for a in assocs %}<tr><td class="mono">{{ a.account }}</td><td class="small">{% for q in a.qos.split(',') %}<span class="tag">{{ q }}</span>{% endfor %}</td></tr>{% endfor %}</tbody></table>{% endif %}
+  </section>
+</div>
+<section class="panel">
+  <h2>Jobs in the queue</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Job ID</th><th>Name</th><th>Account</th><th>QOS</th><th>State</th><th class="num">Elapsed</th><th>Nodes</th></tr></thead>
+    <tbody>{% for j in jobs %}<tr><td class="mono">{{ j.id }}</td><td>{{ j.name }}</td><td class="mono">{{ j.account }}</td><td>{{ j.qos }}</td><td>{{ job_badge(j.state) }}</td><td class="num mono">{{ j.elapsed_str }}</td><td class="mono small">{{ j.nodes or j.reason }}</td></tr>
+    {% else %}<tr><td colspan="7" class="empty">None.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+<section class="panel danger-zone">
+  <h2>Delete account</h2>
+  <p>Removes the LDAP account, private group, memberships, Slurm associations and MFA secret, and cancels queued jobs. Home and scratch are kept unless you choose to purge them.</p>
+  <form method="post" action="{{ url_for('admin_user_action', user=info.uid, action='delete') }}" class="inline" data-confirm="Permanently delete {{ info.uid }}?">{{ csrf() }}
+    <label>Type “{{ info.uid }}” to confirm <input type="text" name="confirm" required autocomplete="off"></label>
+    <label class="check"><input type="checkbox" name="purge"> Also delete $HOME and $SCRATCH</label>
+    <button class="danger">Delete user</button>
+  </form>
+</section>
+{% endblock %}
