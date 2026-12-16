@@ -236,7 +236,11 @@ cd portal && python3 -m unittest discover -s tests
 ```
 
 ```bash
-sudo tests/dev-cluster.sh start
+sudo tests/dev-cluster.sh reset && sudo tests/dev-cluster.sh start
+```
+
+```bash
+sudo python3 tests/portal-e2e.py
 ```
 
 ```bash
@@ -246,7 +250,9 @@ python3 docs/packing/build.py --pdf
 The template render writes every role template for every host to `tests/rendered/`, without
 touching a machine. `check-packages.py` confirms that every package the roles install is staged
 for offline use. `dev-cluster.sh` runs a one-machine cluster (Slurm, LDAP, SSSD, munge,
-node-exporter and the portal) for end-to-end portal tests. `build.py` regenerates the packing
+node-exporter and the portal) with the production job-submission rules. `portal-e2e.py` then
+drives the portal against it: logins, MFA enrollment, sshproxy certificates, job cancel/hold,
+and the admin user, node and audit pages. Reset the cluster before each run. `build.py` regenerates the packing
 diagrams and the printable case cards.
 
 ## Credits and licence

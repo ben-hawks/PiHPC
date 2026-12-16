@@ -20,6 +20,7 @@
 #   * one container plays login01 (head/login) and nid0001 (slurmd, cpu+vis);
 #     nid0002 is configured but has no slurmd, so it shows as down;
 #   * proctrack/linuxproc + task/none instead of cgroup v2 (no systemd here);
+#   * jobs need -C cpu|vis, as in production (job_submit.lua is installed);
 #   * portal listens on plain HTTP 127.0.0.1:8099 without nginx, so cookies
 #     are not marked Secure (cookie_secure=false in the dev portal.ini).
 set -euo pipefail
@@ -271,6 +272,9 @@ AccountingStorageHost=localhost
 AccountingStorageEnforce=associations,limits,qos
 JobAcctGatherType=jobacct_gather/linux
 JobCompType=jobcomp/none
+# Same submission policy as production (-C cpu|vis required, QOS rules).
+JobSubmitPlugins=lua
+EnforcePartLimits=ALL
 MpiDefault=none
 Licenses=display:1
 NodeName=nid0001 NodeHostname=$HOST NodeAddr=127.0.0.1 CPUs=$NCPU RealMemory=3000 Features=cpu,vis State=UNKNOWN
@@ -279,6 +283,19 @@ NodeName=nid0002 NodeAddr=127.0.0.2 Port=6899 CPUs=4 RealMemory=900 Features=cpu
 PartitionName=cpu Nodes=nid[0001-0002] Default=YES MaxTime=04:00:00 State=UP
 PartitionName=vis Nodes=nid0001 MaxTime=02:00:00 State=UP
 EOF
+    sed 's/{{ pihpc_slurm_default_qos }}/regular/g' \
+        "$REPO/ansible/roles/slurm/templates/job_submit.lua.j2" > /etc/slurm/job_submit.lua
+    chmod 644 /etc/slurm/job_submit.lua
+    # $SCRATCH, $CFS etc., as the login role sets them on every node
+    cat > /etc/profile.d/pihpc.sh <<'PROFILE'
+if [ "$(id -u)" -ge 20000 ]; then
+    u0=$(printf %.1s "$USER")
+    export SCRATCH=/pscratch/sd/$u0/$USER
+    export CFS=/global/cfs/cdirs
+    export NERSC_HOST=pihpc
+    export PIHPC_CLUSTER=pihpc
+fi
+PROFILE
     local pw
     pw="$(cat "$ETC/dev-slurmdb.secret")"
     cat > /etc/slurm/slurmdbd.conf <<EOF
@@ -497,8 +514,10 @@ cmd_status() {
 cmd_reset() {
     need_root
     cmd_stop
-    rm -rf /etc/ldap/slapd.d/* /var/lib/ldap/* /var/spool/slurmctld/* /var/lib/pihpc/*
+    rm -rf /etc/ldap/slapd.d/* /etc/ldap/slapd.d/.pihpc-dev /var/lib/ldap/* /var/spool/slurmctld/* /var/lib/pihpc/*
     rm -f "$ETC/users.oath" /var/log/pihpc/audit.log "$ETC/dev-users.txt"
+    install -d -m 755 "$RUN" "$LOG" /run/mysqld
+    chown mysql:mysql /run/mysqld
     if [[ -d /var/lib/mysql/slurm_acct_db ]]; then
         bg mariadb /usr/sbin/mariadbd --user=mysql --datadir=/var/lib/mysql --socket=/run/mysqld/mysqld.sock
         wait_for mariadb 30 mariadb -e "select 1"
