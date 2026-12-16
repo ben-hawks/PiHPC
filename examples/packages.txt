@@ -1,0 +1,42 @@
+# Debian packages needed by the Tiny Titan example catalogue (examples/).
+# One package per line; text after '#' is a comment. Feeds the offline apt-repo staging
+# step (stage.yml); install on login + compute nodes (apt pulls in dependencies).
+# Verified (2026-12) in bookworm AND trixie for arm64 on packages.debian.org (= Raspberry Pi OS
+# 64-bit) and for armhf in the Raspbian archive (= Raspberry Pi OS 32-bit, archive.raspbian.org).
+# [no trixie/armhf] = missing from *Debian* trixie armhf; Raspbian trixie still has it (4.1.6),
+# but without PMIx and the packaged apps there use MPICH - see modules.md.
+
+# --- toolchain and MPI (most examples) ------------------------------------------
+build-essential      # gcc/make for every compiled example (hello-mpi, pi-scaling, stream, pingpong, heat2d, nbody, parallel-io)
+gfortran             # shallow-water (Fortran 2008 + mpi_f08)
+pkg-config           # parallel-io Makefile finds HDF5 through pkg-config
+openmpi-bin          # default MPI: srun-launched examples. [no trixie/armhf: use mpich there]
+libopenmpi-dev       # mpicc/mpif90 wrappers + headers for Open MPI. [no trixie/armhf]
+mpich                # alternate MPI module (pingpong exercise); default MPI on 32-bit trixie
+libmpich-dev         # mpicc.mpich etc. for the mpich module
+lmod                 # 'module load ...' in every job script
+
+# --- performance benchmarks -------------------------------------------------------
+hpcc                 # hpl: HPC Challenge (HPL, DGEMM, STREAM, PTRANS, RandomAccess, FFT, b_eff)
+libopenblas0         # hpl, ml-sweep, image-filter: fast BLAS behind libblas.so.3/liblapack.so.3 alternatives
+
+# --- domain applications ------------------------------------------------------
+lammps               # lammps-lj: LAMMPS MD (binary 'lmp'; pulls in lammps-data)
+quantum-espresso     # qe-silicon: pw.x and ld1.x (pseudopotential generated offline)
+bwa                  # bio-variants: read alignment
+samtools             # bio-variants: sort/index/flagstat
+bcftools             # bio-variants: variant calling
+
+# --- Python stack -----------------------------------------------------------------
+python3              # bio-variants (simulate.py, compare.py), ml-sweep, image-filter, nbody/plot.py
+python3-numpy        # ml-sweep, image-filter, nbody/plot.py
+python3-mpi4py       # ml-sweep, image-filter (linked to Debian's default MPI)
+python3-sklearn      # ml-sweep (Architecture: all; pulls in python3-sklearn-lib, which is arch-specific and available)
+python3-matplotlib   # nbody/plot.py
+python3-pil          # image-filter / heat2d READMEs: convert PGM -> PNG
+python3-scipy        # image-filter exercise (scipy.ndimage); also a sklearn dependency
+
+# --- parallel I/O -----------------------------------------------------------------
+libhdf5-mpi-dev      # parallel-io: parallel HDF5 for Debian's default MPI (libhdf5-openmpi-dev is [no trixie/armhf])
+hdf5-tools           # parallel-io: h5ls / h5dump
+python3-h5py         # parallel-io exercise: read the HDF5 file from Python (optional)

@@ -1,0 +1,43 @@
+# in.melt - melting a Lennard-Jones crystal (LAMMPS input)
+# Adapted for Tiny Titan from the classic LAMMPS "melt" example
+# (https://github.com/lammps/lammps/tree/develop/examples/melt, GPL-2.0).
+# Pass sizes on the command line:  lmp -var cells 20 -var steps 1000 -var nrep 5 -in in.melt
+#   atoms = 4 * cells^3 (fcc lattice): cells=20 -> 32,000 atoms
+
+variable    cells index 20
+variable    steps index 1000
+
+units       lj                       # reduced units: sigma = epsilon = mass = 1
+atom_style  atomic
+lattice     fcc 0.8442               # liquid-argon density
+region      box block 0 ${cells} 0 ${cells} 0 ${cells}
+create_box  1 box
+create_atoms 1 box
+mass        1 1.0
+
+# start hot: T = 3.0 is well above the melting point (~0.7 at this density)
+velocity    all create 3.0 87287 loop geom
+
+pair_style  lj/cut 2.5               # Lennard-Jones, cut off at 2.5 sigma
+pair_coeff  1 1 1.0 1.0 2.5
+neighbor    0.3 bin
+neigh_modify every 20 delay 0 check no
+
+fix         1 all nve                # constant energy: total energy should stay flat
+
+# diagnostics: mean-squared displacement (grows linearly in a liquid, flat in a solid)
+compute     msd all msd
+variable    msd equal c_msd[4]
+thermo_style custom step temp epair etotal press v_msd
+thermo      100
+
+# radial distribution function g(r), averaged over the second half of the run
+compute     rdf all rdf 50
+# (sample every 100 steps, nrep samples; needs steps a multiple of 100 and nrep*100 <= steps)
+variable    nrep index 5
+fix         2 all ave/time 100 ${nrep} ${steps} c_rdf[*] file rdf.dat mode vector
+
+# uncomment to write a trajectory for visualisation (large! write it to $SCRATCH)
+# dump      1 all atom 100 dump.melt
+
+run         ${steps}

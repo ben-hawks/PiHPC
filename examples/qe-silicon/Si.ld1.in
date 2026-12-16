@@ -1,0 +1,19 @@
+ &input
+    title='Si',
+    zed=14.0,
+    rel=0,
+    config='[Ne] 3s2 3p2 3d-2',
+    iswitch=3,
+    dft='PZ'
+ /
+ &inputp
+    pseudotype=1,
+    file_pseudopw='Si.pz-tm.UPF',
+    author='Tiny Titan qe-silicon example',
+    lloc=2,
+    tm=.true.,
+ /
+3
+3S  1  0  2.00  0.00  1.80  1.80  0.0
+3P  2  1  2.00  0.00  1.80  1.80  0.0
+3D  3  2  0.00  0.10  2.00  2.00  0.0

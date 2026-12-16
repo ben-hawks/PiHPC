@@ -1,0 +1,5 @@
+# shellcheck settings for the example scripts.
+# SC2012: 'ls -t | head -1' is used on purpose to pick the newest Slurm output file (names we control).
+# SC2015: '[ test ] && [ test ] || fail' is used on purpose as a compact assertion.
+# SC2001: sed is clearer than ${var//} for extracting key=value fields for newcomers.
+disable=SC2012,SC2015,SC2001
