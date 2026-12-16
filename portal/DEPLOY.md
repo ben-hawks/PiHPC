@@ -197,13 +197,13 @@ Health check: `curl -fs http://127.0.0.1:8080/healthz` → `ok`.
 ```nginx
 server {
     listen 80;
-    server_name portal portal.pihpc.local;
+    server_name portal portal.pihpc.internal;
     location /pihpc/ { root /srv; autoindex on; }   # offline apt repo (plain http by design)
     location / { return 301 https://$host$request_uri; }
 }
 server {
     listen 443 ssl;
-    server_name portal portal.pihpc.local;
+    server_name portal portal.pihpc.internal;
     ssl_certificate     /etc/pihpc/pki/portal.crt;   # signed by the internal CA
     ssl_certificate_key /etc/pihpc/pki/portal.key;
     ssl_protocols TLSv1.2 TLSv1.3;

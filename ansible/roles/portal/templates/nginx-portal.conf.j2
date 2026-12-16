@@ -1,9 +1,23 @@
 # Managed by Ansible (PiHPC): web portal
-# Plain HTTP on any other address (gateway uplink) only redirects.
+# Plain HTTP serves the trust anchors (so a laptop can fetch them before it
+# trusts HTTPS: check them against the fingerprints posted at the booth) and
+# redirects everything else to HTTPS on the same name or address.
 server {
     listen 80 default_server;
     server_name _;
-    return 301 https://portal.{{ pihpc_domain }}$request_uri;
+    server_tokens off;
+
+    location = /ca.crt {
+        alias /etc/pihpc/ca.crt;
+        default_type application/x-x509-ca-cert;
+    }
+    location = /ssh_known_hosts {
+        alias /etc/pihpc/user_known_hosts;
+        default_type text/plain;
+    }
+    location / {
+        return 301 https://$host$request_uri;
+    }
 }
 
 server {
@@ -15,10 +29,15 @@ server {
     client_max_body_size 64k;
     server_tokens off;
 
-    # The cluster CA, so laptops (and sshproxy.sh -c) can verify this site offline
+    # The cluster CA, so laptops (and sshproxy.sh -c) can verify this site offline,
+    # and a known_hosts line that trusts every cluster host key (no TOFU prompt)
     location = /ca.crt {
         alias /etc/pihpc/ca.crt;
         default_type application/x-x509-ca-cert;
+    }
+    location = /ssh_known_hosts {
+        alias /etc/pihpc/user_known_hosts;
+        default_type text/plain;
     }
 
     location / {

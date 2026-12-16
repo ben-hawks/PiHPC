@@ -2,7 +2,7 @@
 # PiHPC cluster-wide settings. See docs/ARCHITECTURE.md.
 
 pihpc_cluster_name: pihpc
-pihpc_domain: pihpc.local
+pihpc_domain: pihpc.internal                # .internal is reserved for private networks; .local would go to mDNS
 pihpc_admin_user: sysadmin                 # local admin created by Raspberry Pi Imager on every node (UID 1000)
 
 # --- networking -----------------------------------------------------------
@@ -21,6 +21,22 @@ pihpc_gateway_uplink_iface: wlan0          # gateway mode: head's outside interf
 pihpc_flat_gateway: 192.168.1.1            # flat mode: LAN router
 pihpc_upstream_dns: ["192.168.1.1"]         # flat/gateway: resolvers dnsmasq forwards to
 pihpc_bootstrap: false                     # true for the first run (reach nodes via pihpc_bootstrap_host)
+
+# --- attendee (user) network ------------------------------------------------
+# A second, physically separate network for attendee laptops, fed by switches on
+# the tables. Only hosts with pihpc_user_ip join it, through a USB Ethernet adapter:
+# the head (portal, DNS, DHCP, time) and the login nodes (SSH). Nothing routes
+# between it and the cluster network, which then carries only nodes and staff,
+# the way a real site keeps users off its management network.
+# On when the head has a pihpc_user_ip in the inventory (the travel build, hosts.yml).
+pihpc_user_net: "{{ pihpc_head_user_ip | length > 0 }}"
+pihpc_user_iface: eth1                     # the USB adapter; check `ip link` (it may be enx<mac>)
+pihpc_user_prefix: 24
+pihpc_user_subnet: 10.20.0.0/24            # must contain every pihpc_user_ip
+pihpc_user_dhcp_pool: 10.20.0.50,10.20.0.250,255.255.255.0   # 201 laptops
+pihpc_user_lease: 4h
+pihpc_head_user_ip: "{{ hostvars[pihpc_head].pihpc_user_ip | default('') }}"
+pihpc_ssh_rate: 10/minute                  # new SSH connections per source address (burst 20)
 
 # Service aliases (all on the head node), as real sites name services, not machines
 pihpc_head: "{{ groups['head'][0] }}"

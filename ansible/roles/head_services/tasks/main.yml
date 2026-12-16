@@ -18,6 +18,14 @@
 
     # (the head's clock is stepped from the controller in the common role)
 
+    - name: Attendee-network names (head and login nodes)
+      ansible.builtin.template:
+        src: user-net.hosts.j2
+        dest: /etc/pihpc/user-net.hosts
+        mode: "0644"
+      notify: Restart dnsmasq
+      when: pihpc_user_net | bool
+
     - name: Internal DNS
       ansible.builtin.template:
         src: dnsmasq.conf.j2

@@ -159,12 +159,12 @@ Subcommands: `user-add`, `user-mod`, `user-del`, `user-passwd`, `group-add`, `gr
 ```json
 {
   "cluster_name": "pihpc",
-  "domain": "pihpc.local",
+  "domain": "pihpc.internal",
   "nodes": [{"name": "head01", "ip": "10.10.0.1", "roles": ["head"]},
             {"name": "login01", "ip": "10.10.0.2", "roles": ["login","vis"]},
             {"name": "nid0001", "ip": "10.10.0.101", "roles": ["compute"]}],
-  "ldap": {"uri": "ldap://ldap", "base_dn": "dc=pihpc,dc=local",
-           "admin_dn": "cn=admin,dc=pihpc,dc=local",
+  "ldap": {"uri": "ldap://ldap", "base_dn": "dc=pihpc,dc=internal",
+           "admin_dn": "cn=admin,dc=pihpc,dc=internal",
            "users_ou": "ou=people", "groups_ou": "ou=groups", "ca_cert": "/etc/pihpc/ca.crt"},
   "uid_min": 20000, "project_gid_min": 60000, "admin_group": "pihpc_admins",
   "paths": {"homes": "/global/homes", "scratch": "/pscratch/sd", "cfs": "/global/cfs/cdirs",

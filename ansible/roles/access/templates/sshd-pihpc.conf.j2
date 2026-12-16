@@ -25,6 +25,12 @@ KbdInteractiveAuthentication no
 AuthenticationMethods publickey hostbased
 {% endif %}
 
+{% if inventory_hostname in groups['head'] and inventory_hostname not in groups['login'] %}
+# Service node: staff only. Cluster users log in on the login nodes, and their
+# sshproxy certificates are not enough here.
+AllowGroups {{ pihpc_admin_user }} {{ pihpc_admin_group }}
+
+{% endif %}
 # Cluster users cannot install their own long-lived keys: like NERSC, keys
 # come from sshproxy. Only the local admin account uses authorized_keys.
 AuthorizedKeysFile none

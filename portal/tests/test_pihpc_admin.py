@@ -122,7 +122,7 @@ class Validation(unittest.TestCase):
                 T.password_policy(bad, "alice")
 
     def test_email_fullname_desc(self):
-        self.assertEqual(T.v_email("a.b@pihpc.local"), "a.b@pihpc.local")
+        self.assertEqual(T.v_email("a.b@pihpc.internal"), "a.b@pihpc.internal")
         self.assertEqual(T.v_email(""), "")
         with self.assertRaises(T.Invalid):
             T.v_email("not-an-email")

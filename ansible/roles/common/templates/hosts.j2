@@ -6,6 +6,6 @@ ff02::2		ip6-allrouters
 
 # Cluster nodes
 {% for host in groups['all'] | sort %}
-{{ hostvars[host].pihpc_ip }}	{{ host }}.{{ pihpc_domain }} {{ host }}{% if host == pihpc_head %} {% for alias in pihpc_service_aliases %}{{ alias }}.{{ pihpc_domain }} {{ alias }} {% endfor %}{% endif %}
+{{ hostvars[host].pihpc_ip }}	{{ host }}.{{ pihpc_domain }} {{ host }}{% if host == pihpc_head %} {% for alias in pihpc_service_aliases %}{{ alias }}.{{ pihpc_domain }} {{ alias }} {% endfor %}{% endif %}{% if host in groups['login'] %} login.{{ pihpc_domain }} login{% endif %}
 
 {% endfor %}

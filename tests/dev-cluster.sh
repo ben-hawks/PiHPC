@@ -30,7 +30,7 @@ REPO="$(cd "$HERE/.." && pwd)"
 RUN=/run/pihpc-dev
 LOG=/var/log/pihpc-dev
 ETC=/etc/pihpc
-BASE_DN="dc=pihpc,dc=local"
+BASE_DN="dc=pihpc,dc=internal"
 ADMIN_DN="cn=admin,$BASE_DN"
 PORTAL_PORT="${PORTAL_PORT:-8099}"
 PORTAL_LIB=/usr/local/lib/pihpc/portal
@@ -404,7 +404,7 @@ EOF
     cat > "$ETC/cluster.json" <<EOF
 {
   "cluster_name": "pihpc",
-  "domain": "pihpc.local",
+  "domain": "pihpc.internal",
   "nodes": [
     {"name": "login01", "ip": "127.0.0.1", "roles": ["head", "login"]},
     {"name": "nid0001", "ip": "127.0.0.1", "roles": ["compute", "vis"]},
@@ -449,7 +449,7 @@ seed() {
     padmin project-add '{"project":"m0001","description":"Intro to HPC (class project)"}'
     padmin project-add '{"project":"m0002","description":"SPH demo development"}'
     padmin user-add "{\"user\":\"pihpcadm\",\"name\":\"PiHPC Admin\",\"password\":\"$DEV_ADMIN_PW\",\"admin\":true,\"project\":\"m0001\"}"
-    padmin user-add "{\"user\":\"alice\",\"name\":\"Alice Analyst\",\"email\":\"alice@pihpc.local\",\"password\":\"$DEV_ALICE_PW\",\"project\":\"m0001\"}"
+    padmin user-add "{\"user\":\"alice\",\"name\":\"Alice Analyst\",\"email\":\"alice@pihpc.internal\",\"password\":\"$DEV_ALICE_PW\",\"project\":\"m0001\"}"
     padmin user-add "{\"user\":\"bob\",\"name\":\"Bob Builder\",\"password\":\"$DEV_BOB_PW\",\"project\":\"m0001\"}"
     padmin project-member '{"project":"m0002","user":"alice","action":"add"}'
     umask 077

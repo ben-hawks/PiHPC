@@ -5,6 +5,9 @@ pool 2.debian.pool.ntp.org iburst
 # Keep serving time even with no upstream (isolated network)
 local stratum 8 orphan
 allow {{ pihpc_cluster_subnet }}
+{% if pihpc_user_net | bool %}
+allow {{ pihpc_user_subnet }}
+{% endif %}
 makestep 1.0 -1
 driftfile /var/lib/chrony/chrony.drift
 rtcsync

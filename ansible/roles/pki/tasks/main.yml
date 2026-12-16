@@ -50,6 +50,9 @@
           DNS.{{ loop.index * 2 + 2 }} = {{ alias }}.{{ pihpc_domain }}
           {% endfor %}
           IP.1 = {{ pihpc_head_ip }}
+          {% if pihpc_user_net | bool %}
+          IP.2 = {{ pihpc_head_user_ip }}
+          {% endif %}
 
     - name: Head service key and certificate
       ansible.builtin.shell:
@@ -77,6 +80,34 @@
         - /etc/pihpc/ssh/user_ca.pub
       register: pihpc_anchors
 
+    - name: Fingerprints of the trust anchors
+      ansible.builtin.shell:
+        cmd: |
+          set -eo pipefail
+          openssl x509 -noout -fingerprint -sha256 -in /etc/pihpc/pki/ca.crt | cut -d= -f2
+          ssh-keygen -l -E sha256 -f /etc/pihpc/ssh/host_ca.pub | cut -d' ' -f2
+      args:
+        executable: /bin/bash
+      register: pihpc_fingerprints
+      changed_when: false
+
+    # Attendees fetch ca.crt and ssh_known_hosts over the network they are
+    # trying to trust; a printed sign at the booth lets them check both.
+    - name: Booth sign with the fingerprints (on the controller)
+      ansible.builtin.copy:
+        dest: "{{ pihpc_secrets_dir }}/booth-fingerprints.txt"
+        mode: "0644"
+        content: |
+          {{ pihpc_cluster_name | upper }}: check these before you trust the cluster
+
+          Web portal CA (https://{{ pihpc_head_user_ip if pihpc_user_net | bool else pihpc_head_ip }}/ca.crt), SHA-256:
+            {{ pihpc_fingerprints.stdout_lines[0] }}
+
+          SSH host CA (every node's host key is signed by it), SHA-256:
+            {{ pihpc_fingerprints.stdout_lines[1] }}
+      delegate_to: localhost
+      become: false
+
 - name: Publish trust anchors to every node
   ansible.builtin.set_fact:
     pihpc_ca_crt: "{{ hostvars[pihpc_head].pihpc_anchors.results[0].content | b64decode }}"
@@ -102,9 +133,20 @@
     mode: "0644"
     content: |
       # Managed by Ansible (PiHPC)
-      @cert-authority *.{{ pihpc_domain }},{{ groups['all'] | join(',') }},{{ known_host_ips }} {{ pihpc_ssh_host_ca }}
+      @cert-authority *.{{ pihpc_domain }},login,{{ groups['all'] | join(',') }},{{ known_host_ips }} {{ pihpc_ssh_host_ca }}
   vars:
     known_host_ips: "{{ groups['all'] | map('extract', hostvars, 'pihpc_ip') | join(',') }}"
+
+- name: known_hosts line for laptops (served by the portal at /ssh_known_hosts)
+  ansible.builtin.copy:
+    dest: /etc/pihpc/user_known_hosts
+    mode: "0644"
+    content: |
+      @cert-authority *.{{ pihpc_domain }},login,{{ login_names }} {{ pihpc_ssh_host_ca }}
+  vars:
+    login_names: "{{ (groups['login'] + (groups['login'] | map('extract', hostvars, 'pihpc_user_ip') | select('defined') | list)
+                     + (groups['login'] | map('extract', hostvars, 'pihpc_ip') | list)) | join(',') }}"
+  when: inventory_hostname == pihpc_head
 
 - name: User CA public key (sshd TrustedUserCAKeys)
   ansible.builtin.copy:

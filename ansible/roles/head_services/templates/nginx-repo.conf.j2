@@ -12,6 +12,6 @@ server {
 
     # Everything else goes to HTTPS (the portal)
     location / {
-        return 301 https://portal.{{ pihpc_domain }}$request_uri;
+        return 301 https://$host$request_uri;
     }
 }

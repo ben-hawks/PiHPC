@@ -1,0 +1,6 @@
+# Managed by Ansible (PiHPC): addresses on the attendee network. dnsmasq answers
+# a laptop with these and a node with the cluster address (localise-queries).
+{% for host in groups['all'] | sort if hostvars[host].pihpc_user_ip is defined %}
+{{ hostvars[host].pihpc_user_ip }}	{{ host }}.{{ pihpc_domain }} {{ host }}{% if host == pihpc_head %} portal.{{ pihpc_domain }} portal{% endif %}{% if host in groups['login'] %} login.{{ pihpc_domain }} login{% endif %}
+
+{% endfor %}

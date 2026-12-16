@@ -18,12 +18,12 @@ DEFAULT_PORTAL_INI = "/etc/pihpc/portal.ini"
 
 CLUSTER_DEFAULTS = {
     "cluster_name": "pihpc",
-    "domain": "pihpc.local",
+    "domain": "pihpc.internal",
     "nodes": [],
     "ldap": {
         "uri": "ldap://ldap",
-        "base_dn": "dc=pihpc,dc=local",
-        "admin_dn": "cn=admin,dc=pihpc,dc=local",
+        "base_dn": "dc=pihpc,dc=internal",
+        "admin_dn": "cn=admin,dc=pihpc,dc=internal",
         "users_ou": "ou=people",
         "groups_ou": "ou=groups",
         "ca_cert": "/etc/pihpc/ca.crt",

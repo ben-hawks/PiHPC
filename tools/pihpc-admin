@@ -363,7 +363,7 @@ def load_config(path=CLUSTER_JSON):
         cfg["paths"].setdefault(k, v)
     ldap = cfg.setdefault("ldap", {})
     ldap.setdefault("uri", "ldap://ldap")
-    ldap.setdefault("base_dn", "dc=pihpc,dc=local")
+    ldap.setdefault("base_dn", "dc=pihpc,dc=internal")
     ldap.setdefault("admin_dn", "cn=admin," + ldap["base_dn"])
     ldap.setdefault("users_ou", "ou=people")
     ldap.setdefault("groups_ou", "ou=groups")

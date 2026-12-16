@@ -2,10 +2,15 @@
 # Managed by Ansible (PiHPC): host firewall for {{ inventory_hostname }}
 #
 # Zones (as on a real HPC system):
-#   cluster nodes  - the interconnect: Slurm, MPI, NFS, LDAP between nodes is trusted
-#   user network   - anything else (laptops, the uplink): only login SSH and the portal
+#   cluster nodes    - the interconnect: Slurm, MPI, NFS, LDAP between nodes is trusted,
+#                      but only when it arrives on the cluster interface
+#   staff            - other machines on the cluster network (the staff laptop): admin SSH
+#   attendee network - laptops on the table switches ({{ pihpc_user_subnet }}): the portal,
+#                      DNS, time and DHCP on the head; SSH on the login nodes; nothing else
 {% set is_head = inventory_hostname in groups['head'] %}
 {% set is_login = inventory_hostname in groups['login'] %}
+{% set user_if = pihpc_user_iface if (pihpc_user_net | bool and hostvars[inventory_hostname].pihpc_user_ip is defined) else '' %}
+{% set cl = 'iifname "' ~ pihpc_cluster_iface ~ '" ' %}
 flush ruleset
 
 table inet filter {
@@ -13,6 +18,16 @@ table inet filter {
         type ipv4_addr
         elements = { {{ groups['all'] | map('extract', hostvars, 'pihpc_ip') | join(', ') }} }
     }
+{% if is_login %}
+
+    # Per-address SSH rate limit, so one busy laptop cannot lock out the room
+    set ssh_rate {
+        type ipv4_addr
+        size 4096
+        flags dynamic, timeout
+        timeout 5m
+    }
+{% endif %}
 
     chain input {
         type filter hook input priority filter; policy drop;
@@ -25,26 +40,33 @@ table inet filter {
         meta l4proto icmp accept
         meta l4proto ipv6-icmp accept
 
-        # The interconnect: every service between cluster nodes
-        ip saddr @cluster_nodes accept
+        # The interconnect: every service between cluster nodes. Bound to the cluster
+        # interface, so a laptop that claims a node's address elsewhere gets nothing.
+        {{ cl }}ip saddr @cluster_nodes accept
 
 {% if is_login %}
-        # Login: SSH from the user network (rate limited; fail2ban adds bans)
-        tcp dport 22 ct state new limit rate over 10/minute burst 20 packets drop
+        # Login: SSH from users, limited per source address (fail2ban adds bans)
+        tcp dport 22 ct state new update @ssh_rate { ip saddr limit rate over {{ pihpc_ssh_rate }} burst 20 packets } drop
         tcp dport 22 accept
 {% else %}
-        # Admin SSH only from inside the cluster subnet
-        ip saddr {{ pihpc_cluster_subnet }} tcp dport 22 accept
+        # Admin SSH only from the cluster network (nodes and the staff laptop)
+        {{ cl }}ip saddr {{ pihpc_cluster_subnet }} tcp dport 22 accept
 {% endif %}
 {% if is_head %}
-        # Portal (HTTPS) and the HTTP->HTTPS redirect
+        # Portal (HTTPS), the HTTP->HTTPS redirect and the CA download
         tcp dport { 80, 443 } accept
         # DNS and time for machines on the cluster subnet that are not nodes
-        ip saddr {{ pihpc_cluster_subnet }} udp dport { 53, 123 } accept
-        ip saddr {{ pihpc_cluster_subnet }} tcp dport 53 accept
+        {{ cl }}ip saddr {{ pihpc_cluster_subnet }} udp dport { 53, 123 } accept
+        {{ cl }}ip saddr {{ pihpc_cluster_subnet }} tcp dport 53 accept
 {% if pihpc_head_dhcp %}
         # provisioning DHCP (clients have no address yet)
-        iifname "{{ pihpc_cluster_iface }}" udp sport 68 udp dport 67 accept
+        {{ cl }}udp sport 68 udp dport 67 accept
+{% endif %}
+{% if user_if %}
+        # Attendee network: DNS, time and DHCP for the laptops (the portal is above)
+        iifname "{{ user_if }}" ip saddr {{ pihpc_user_subnet }} udp dport { 53, 123 } accept
+        iifname "{{ user_if }}" ip saddr {{ pihpc_user_subnet }} tcp dport 53 accept
+        iifname "{{ user_if }}" udp sport 68 udp dport 67 accept
 {% endif %}
 {% endif %}
 

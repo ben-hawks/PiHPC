@@ -42,7 +42,7 @@ Your wired connection should show:
 | Subnet mask | `255.255.255.0` |
 | DNS server | `10.10.0.1` |
 | Router / gateway | none |
-| Search domain | `pihpc.local` |
+| Search domain | `pihpc.internal` |
 
 "No internet" on this connection is normal: the cluster has no internet.
 
@@ -88,10 +88,10 @@ Type the `https://` part. Inside the cluster the portal is also called `https://
 on many laptops that name doesn't work (see [Troubleshooting](#24-troubleshooting)), so the
 address above is the reliable one.
 
-<!-- TODO: the cluster domain is pihpc.local (ansible/group_vars/all.yml:5). macOS and most
+<!-- TODO: the cluster domain is pihpc.internal (ansible/group_vars/all.yml:5). macOS and most
      Linux desktops send *.local lookups to mDNS, not to the cluster's DNS, so
-     https://portal(.pihpc.local) often fails from attendee laptops. Plain
-     http://10.10.0.1 redirects to https://portal.pihpc.local
+     https://portal(.pihpc.internal) often fails from attendee laptops. Plain
+     http://10.10.0.1 redirects to https://portal.pihpc.internal
      (ansible/roles/head_services/templates/nginx-repo.conf.j2:15,
      ansible/roles/portal/templates/nginx-portal.conf.j2:6), so it fails too. Consider a
      non-.local domain, or redirecting to https://10.10.0.1. -->
@@ -321,7 +321,7 @@ After logging in you see the "Tiny Titan" banner and a short summary:
  * File systems:  $HOME (small, backed up)   $SCRATCH (fast, PURGED after 14 days)
                   $CFS/<project> (project space)
  * Software:      module avail     module load sph      examples in /global/common/software/examples
- * Your queue:    sqs        Usage/projects: showquota, sshare        Portal: https://portal.pihpc.local
+ * Your queue:    sqs        Usage/projects: showquota, sshare        Portal: https://portal.pihpc.internal
  Nodes (alloc/idle/other/total): 0/28/0/28    Jobs running: 0  pending: 0
 ```
 
