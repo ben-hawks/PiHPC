@@ -5,6 +5,9 @@
 <div class="page-head">
   <div><h1>{{ info.name or info.uid }}</h1><div class="muted mono">{{ info.uid }}</div></div>
 </div>
+{% if must_change %}
+<div class="banner error"><strong>Set a new password.</strong> Your password was set by the staff. Choose your own <a href="#password">below</a>; until then the portal, sshproxy and SSH to the login nodes stay closed to you.</div>
+{% endif %}
 {% if not mfa %}
 <div class="banner warn"><strong>MFA is not enabled.</strong> Logging in to the login nodes with a password requires a one-time password; <a href="#mfa">enroll an authenticator app</a> now.</div>
 {% endif %}

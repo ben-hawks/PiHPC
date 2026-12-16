@@ -71,6 +71,17 @@ def create_app(config=None, start_collector=True):
         if "csrf" not in session:
             session["csrf"] = secrets.token_urlsafe(32)
 
+    # Until a user replaces the initial or reset password, the portal offers
+    # only the password form (like Iris at NERSC).
+    MUST_CHANGE_OK = {"account", "account_password", "logout", "static", "status", "api_status",
+                      "healthz", "login", "login_otp"}
+
+    @app.before_request
+    def force_password_change():
+        if g.user and session.get("must_change") and request.endpoint not in MUST_CHANGE_OK:
+            flash("Set a new password before you use the cluster.", "error")
+            return redirect(url_for("account") + "#password")
+
     @app.before_request
     def csrf_protect():
         if request.method in ("GET", "HEAD", "OPTIONS"):

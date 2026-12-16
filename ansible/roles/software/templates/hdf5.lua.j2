@@ -1,0 +1,16 @@
+-- Managed by Ansible (PiHPC)
+help([[
+HDF5 {{ pihpc_module_version }} (Debian packages): parallel HDF5 for {{ pihpc_default_mpi }}
+(libhdf5-mpi-dev) and the h5ls / h5dump / h5stat tools (hdf5-tools).
+This module loads {{ pihpc_default_mpi }}. Compile with pkg-config:
+    mpicc -o prog prog.c $(pkg-config --cflags --libs $HDF5_PC)
+HDF5_USE_FILE_LOCKING=FALSE: HDF5 file locking does not work reliably on the NFS
+shared filesystems ($HOME, $SCRATCH, $CFS).
+]])
+whatis("Name: HDF5")
+whatis("Version: {{ pihpc_module_version }}")
+whatis("Category: I/O library")
+whatis("Description: parallel HDF5 ({{ pihpc_default_mpi }}) and hdf5-tools")
+depends_on("{{ pihpc_default_mpi }}")
+setenv("HDF5_USE_FILE_LOCKING", "FALSE")
+setenv("HDF5_PC", "hdf5-{{ pihpc_default_mpi }}")

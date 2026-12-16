@@ -327,7 +327,7 @@ start_slurm() {
         sacctmgr -i modify qos "$n" set "$@" >/dev/null || true; }
     qos debug Priority=1000 MaxWall=00:30:00 MaxTRESPerJob=node=2 MaxJobsPerUser=2 "Description=debug: 30 min, 2 nodes"
     qos regular Priority=100 MaxWall=04:00:00 "Description=regular: default, whole nodes"
-    qos interactive Priority=1000 MaxWall=02:00:00 MaxJobsPerUser=1 "Description=interactive: salloc only"
+    qos interactive Priority=1000 MaxWall=02:00:00 MaxJobsPerUser=2 "Description=interactive: salloc only"
     qos shared Priority=100 MaxWall=04:00:00 MaxTRESPerJob=node=1 "Description=shared: cores shared, 1 node"
     qos premium Priority=10000 MaxWall=04:00:00 "Description=premium: admin-granted"
     sacctmgr -i modify account where name=root cluster=pihpc set qos=debug,regular,interactive,shared,premium defaultqos=regular >/dev/null || true
@@ -349,7 +349,10 @@ domains = pihpc
 [domain/pihpc]
 id_provider = ldap
 auth_provider = ldap
-access_provider = permit
+access_provider = ldap
+# as in production (sssd.conf.j2): locked and expired accounts are refused
+ldap_access_order = expire
+ldap_account_expire_policy = shadow
 ldap_uri = ldap://ldap
 ldap_search_base = $BASE_DN
 ldap_schema = rfc2307

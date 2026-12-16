@@ -7,7 +7,7 @@ Needs root (it submits jobs as the dev users with su) and a freshly reset
 cluster: it enrolls alice and pihpcadm in MFA, so a second run without a
 reset fails at enrollment. Exits non-zero if any check fails.
 """
-import base64, hashlib, hmac, html, os, re, struct, subprocess, sys, tempfile, time
+import base64, datetime, hashlib, hmac, html, os, re, struct, subprocess, sys, tempfile, time
 import requests
 
 B = "http://127.0.0.1:8099"
@@ -158,6 +158,44 @@ check(r.status_code == 200 and "carol" in r.text, "audit log shows the carol act
 r = d.post(B + "/admin/users/carol/delete", data={"confirm": "carol", "csrf_token": csrf(d, "/admin/users/carol")})
 time.sleep(1)
 check(sh("getent passwd carol") == "", "admin deletes carol: " + " | ".join(flashes(r.text)))
+
+# --- event accounts, must-change and expiry
+soon = (datetime.date.today() + datetime.timedelta(days=2)).isoformat()
+r = d.post(B + "/admin/events", data={"action": "create", "prefix": "ws", "count": "3", "project": "m0002",
+                                      "expires": soon, "must_change": "1", "csrf_token": csrf(d, "/admin/events")})
+slips = re.findall(r'<dt>Username</dt><dd class="mono">([^<]+)</dd>\s*<dt>Password</dt><dd class="mono">([^<]+)</dd>', r.text)
+check(len(slips) == 3, "admin creates 3 event accounts and gets 3 slips: " + " | ".join(flashes(r.text)))
+check("m0002" in sh("sacctmgr -nP show assoc user=ws01 format=account"), "ws01 has a Slurm association")
+check(soon in d.get(B + "/admin/events").text, "event page lists the end date")
+for u, p in slips:
+    PW[u] = html.unescape(p)
+w = login("ws01")
+r = w.get(B + "/account")
+check("Set a new password" in r.text, "ws01 sees the must-change banner")
+r = w.get(B + "/account/sshproxy", allow_redirects=False)
+check(r.status_code in (302, 303) and "/account" in r.headers.get("Location", ""),
+      "ws01 cannot open sshproxy before changing the password")
+r = requests.post(B + "/api/sshproxy", data="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK0wmN/Cr3JXqmLW7u+g9pTh+wBdK8sWkLcWdqDd2bbR x",
+                  auth=("ws01", PW["ws01"]))
+check(r.status_code == 401 and "new password" in r.text, "sshproxy API refuses a must-change account: " + r.text.strip())
+r = w.post(B + "/account/password", data={"old_password": PW["ws01"], "new_password": "Teal-Kayak-Morning-44",
+                                          "confirm_password": "Teal-Kayak-Morning-44", "csrf_token": csrf(w)})
+check(any("Password changed" in f for f in flashes(r.text)) and "Set a new password" not in r.text,
+      "ws01 changes the password; banner gone")
+check(w.get(B + "/account/sshproxy").status_code == 200, "ws01 can open sshproxy afterwards")
+past = (datetime.date.today() - datetime.timedelta(days=20)).isoformat()
+r = d.post(B + "/admin/users/ws02/expires", data={"expires": past, "csrf_token": csrf(d, "/admin/users/ws02")})
+check(past in d.get(B + "/admin/users/ws02").text, "admin moves ws02's last day into the past")
+s = requests.Session()
+r = s.post(B + "/login", data={"username": "ws02", "password": PW["ws02"], "csrf_token": csrf(s, "/login")})
+check(r.status_code == 403, "expired ws02 cannot log in to the portal")
+sh("sss_cache -E")
+check("expired" in sh("su -s /bin/sh ws02 -c true 2>&1"), "sssd refuses expired ws02 (as on the login nodes)")
+r = d.post(B + "/admin/events", data={"action": "purge", "grace_days": "7", "csrf_token": csrf(d, "/admin/events")})
+time.sleep(1)
+check(sh("getent passwd ws02") == "" and not os.path.exists("/global/homes/w/ws02"),
+      "purge deletes ws02 and its home: " + " | ".join(flashes(r.text)))
+check(sh("getent passwd ws03") != "", "purge keeps ws03, which has not ended")
 
 print("\n%d failure(s)" % len(failures))
 sys.exit(1 if failures else 0)

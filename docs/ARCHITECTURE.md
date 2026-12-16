@@ -108,6 +108,18 @@ Raspberry Pi Imager, so freshly flashed nodes come up at their final address bef
 * **sshproxy**: modelled on NERSC's. A user authenticates to the portal with password + OTP and
   receives an SSH certificate valid for 24 hours, signed by the cluster's SSH user CA. Login nodes
   trust it through `TrustedUserCAKeys`. A client script `sshproxy.sh` is downloadable from the portal.
+* **Must change password**: a password set by staff (new account or reset) sets `shadowLastChange=0`.
+  Until the user sets their own, the portal allows only *My account*, `pihpc-admin ssh-sign` and
+  `mfa-enroll` refuse, and SSH login is refused in the PAM account phase by `pihpc-pwcheck`
+  (`pam_exec`, which also runs for certificate logins). `pihpc-pwcheck` fails open if LDAP is down.
+* **Event accounts** have an end date: `shadowExpire` is the day after the last day. SSSD
+  (`ldap_account_expire_policy = shadow`) refuses expired accounts, and the portal and `ssh-sign`
+  check it too, because an LDAP bind ignores it. Locking an account sets `shadowExpire=1` and keeps
+  the real end date in `description: pihpc-expiry:<day>` until unlock. Admins create them in bulk
+  on the portal's *Event accounts* page (`user-bulk-add`: `ws01`, `ws02`, … with printable
+  slips). A daily timer on the head (`pihpc-account-purge`, 04:15) runs `users-purge-expired`,
+  which deletes accounts whose end date is more than `pihpc_event_purge_days` (7) days past,
+  with their `$HOME` and `$SCRATCH`. Admins, the kiosk user and accounts without an end date are never purged.
 
 ## 4. Security layers
 
@@ -128,10 +140,19 @@ Raspberry Pi Imager, so freshly flashed nodes come up at their final address bef
 
 | Path                            | Env var    | Notes                                              |
 |---------------------------------|------------|----------------------------------------------------|
-| `/global/homes/<u0>/<user>`     | `$HOME`    | `<u0>` = first letter of the username. Small, backed up (nightly rsync snapshot on head). |
+| `/global/homes/<u0>/<user>`     | `$HOME`    | `<u0>` = first letter of the username. Small, backed up (nightly rsync snapshot on head, 7 kept, root-owned so they don't count against quotas). |
 | `/pscratch/sd/<u0>/<user>`      | `$SCRATCH` | Purged: files not accessed in `pihpc_scratch_purge_days` (default 14) are deleted. |
 | `/global/cfs/cdirs/<project>`   | `$CFS`     | Project space, group-owned, setgid.                |
 | `/global/common/software`       |            | Read-only on clients. Holds Lmod modulefiles and apps (`sph`, `pibrot`). |
+
+**Quotas.** `$HOME` and `$SCRATCH` are on the same head file system, so one kernel user quota
+(`usrquota`, set up by `nfs/tasks/quota.yml`) covers both: `pihpc_quota_soft_gb` 10 /
+`pihpc_quota_hard_gb` 12 GiB and 200k/250k files, with the default 7-day grace. A 10-minute
+timer (`pihpc-quota-sync`) gives users without limits the default, and writes each user's numbers to
+`/global/common/software/pihpc/quota/<user>` (mode 0640, group = the user), because NFSv4 clients
+have no `rquotad` to ask. `showquota` on the login nodes reads that file. Limits an admin sets by
+hand with `setquota` are left alone. If the kernel lacks quota support, the play warns and
+`showquota` reports usage only.
 
 ## 6. Slurm (as users experience it on Perlmutter)
 
@@ -144,7 +165,7 @@ Raspberry Pi Imager, so freshly flashed nodes come up at their final address bef
 |--------------|----------|----------------------------------------|-------------------------------|
 | `debug`      | 30 min   | 2 nodes/job, 2 jobs/user                | high priority                  |
 | `regular`    | 4 h      |                                        | default; whole nodes (exclusive) |
-| `interactive`| 2 h      | 1 job/user, `salloc` only               | high priority                  |
+| `interactive`| 2 h      | 2 jobs/user (hetjob parts count), `salloc`/`srun` only | high priority                  |
 | `shared`     | 4 h      | ≤ 1 node, cores shared with other jobs  | not exclusive                  |
 | `premium`    | 4 h      | admin-granted                           | highest priority               |
 
@@ -155,11 +176,15 @@ Raspberry Pi Imager, so freshly flashed nodes come up at their final address bef
 * Node health check (`HealthCheckProgram`): drains a node that is under-voltage, thermally
   throttled (`vcgencmd get_throttled`), missing mounts, or over temperature.
 * MPI: **Open MPI with PMIx**, launched with `srun` as on Perlmutter. MPICH is available as an
-  alternate module. Modules: `openmpi` (default), `mpich`, `sph`, `pibrot`.
+  alternate module. Modules: `openmpi` (default), `mpich`, `sph`, `pibrot`, and thin modules
+  for the Debian-packaged software the example jobs use: `python`, `lammps`, `espresso`, `bio`,
+  `hdf5` (see `examples/modules.md`).
 * License `display:1` on the vis node. The interactive demos (SPH, PiBrot) are heterogeneous jobs:
   the render rank runs on `vis` with `-L display`, and the compute ranks run on `cpu`. You can see
   them in `squeue` next to everyone else's work.
-* Helper commands, as at NERSC: `sqs` (formatted queue), `showquota`, `iris`-style `pihpc-projects`.
+* Helper commands, as at NERSC: `sqs` (formatted queue), `showquota` (usage and quota), and the
+  `iris`-style `pihpc-projects` (projects with descriptions, default project, default QOS,
+  CPU-hours used and fairshare).
 
 ## 7. Web portal (head, nginx → waitress on 127.0.0.1:8080)
 
@@ -169,7 +194,8 @@ Raspberry Pi Imager, so freshly flashed nodes come up at their final address bef
 * **My account** (login: LDAP password + OTP): my jobs (cancel), my projects and usage, MFA
   enrollment, sshproxy certificate, password change.
 * **Admin** (`pihpc_admins` members): users (create, lock, unlock, delete, reset password/MFA), groups and
-  projects (create, add/remove members, Slurm account), jobs (cancel, hold, release, requeue,
+  projects (create, add/remove members, Slurm account), event accounts (bulk create with printable
+  slips, end dates, purge), jobs (cancel, hold, release, requeue,
   change QOS), and nodes (drain/resume with reason). Every admin action is written to the audit log.
 * The app runs as user `pihpc_portal`. Its only privilege is `sudo /usr/local/sbin/pihpc-admin <subcommand>`.
 * It is built (`portal/pihpc_portal`, Flask on waitress) and installed by the `portal` role. That role
@@ -190,7 +216,7 @@ admin secret `/etc/pihpc/ldap-admin.secret` (root 0600).
 
 Subcommands: `user-add`, `user-mod`, `user-del`, `user-passwd`, `group-add`, `group-del`,
 `group-member`, `project-add`, `project-member`, `mfa-enroll`, `mfa-verify`, `mfa-reset`,
-`ssh-sign`, `job-action` (`cancel|hold|release|requeue|qos`), `node-action` (`drain|resume`), `audit-log`.
+`ssh-sign`, `user-bulk-add`, `users-purge-expired`, `job-action` (`cancel|hold|release|requeue|qos`), `node-action` (`drain|resume`), `audit-log`.
 
 ### `/etc/pihpc/cluster.json` (written by Ansible, read by the portal and tools)
 
@@ -210,7 +236,9 @@ Subcommands: `user-add`, `user-mod`, `user-del`, `user-passwd`, `group-add`, `gr
   "node_exporter_port": 9100,
   "oath_file": "/etc/pihpc/users.oath",
   "ssh_user_ca_key": "/etc/pihpc/ssh/user_ca", "ssh_cert_validity": "+24h",
-  "slurm": {"accounting": true}
+  "slurm": {"accounting": true},
+  "demo_user": "pihpc_demo", "event_purge_days": 7,
+  "attendee_net": {"portal": "10.20.0.1", "login": ["10.20.0.2", "10.20.0.3"]}
 }
 ```
 
@@ -218,7 +246,8 @@ Subcommands: `user-add`, `user-mod`, `user-del`, `user-passwd`, `group-add`, `gr
 
 The vis node shows the SPH and PiBrot demos fullscreen through KMS (no desktop). The service user
 `pihpc_demo` runs `pihpc-kiosk`. It loops: submit the demo as a heterogeneous Slurm job, wait for it, read the
-program-menu choice from `PIHPC_NEXT_FILE`, and run the next demo. Choosing "terminal" stops the loop and
+program-menu choice from `PIHPC_NEXT_FILE`, and run the next demo. The compute part of each demo is capped at `pihpc_kiosk_max_nodes` (4), so
+attendee jobs keep the rest of the cluster. Choosing "terminal" stops the loop and
 leaves the console login. Pressing the gamepad Guide/Back button on the idle console restarts it.
 
 ## 9. Offline / isolated operation

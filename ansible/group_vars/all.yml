@@ -61,6 +61,13 @@ pihpc_path_scratch: /pscratch/sd
 pihpc_path_cfs: /global/cfs/cdirs
 pihpc_path_software: /global/common/software
 pihpc_scratch_purge_days: 14
+# Per-user disk quota on the head SSD, $HOME and $SCRATCH together (kernel user quota).
+# Change one user's limit with: setquota -u USER SOFT_KB HARD_KB ISOFT IHARD /
+pihpc_quota_enabled: true
+pihpc_quota_soft_gb: 10
+pihpc_quota_hard_gb: 12
+pihpc_quota_inodes_soft: 200000
+pihpc_quota_inodes_hard: 250000
 pihpc_home_snapshot: true                  # nightly rsync snapshot of /global/homes on head
 
 # --- Slurm -----------------------------------------------------------------
@@ -68,7 +75,8 @@ pihpc_slurm_accounting: true               # slurmdbd + MariaDB on the head
 pihpc_slurm_qos:
   - {name: debug,       priority: 2000, max_wall: "00:30:00", max_tres_per_job: "node=2", max_jobs_per_user: 2}
   - {name: regular,     priority: 1000, max_wall: "04:00:00"}
-  - {name: interactive, priority: 3000, max_wall: "02:00:00", max_jobs_per_user: 1}
+  # 2, not 1: each component of a heterogeneous srun (vis : cpu demos) counts as a job
+  - {name: interactive, priority: 3000, max_wall: "02:00:00", max_jobs_per_user: 2}
   - {name: shared,      priority: 1000, max_wall: "04:00:00", max_tres_per_job: "node=1"}
   - {name: premium,     priority: 5000, max_wall: "04:00:00"}
   - {name: demo,        priority: 9000, max_wall: "12:00:00", flags: "DenyOnLimit,OverPartQOS"}   # kiosk service account only
@@ -77,6 +85,8 @@ pihpc_slurm_user_qos: [debug, regular, interactive, shared]   # premium is grant
 pihpc_healthcheck_max_temp_c: 80
 pihpc_demo_user: pihpc_demo                    # LDAP service account the kiosk runs as
 pihpc_demo_project: demo
+pihpc_kiosk_max_nodes: 4                       # compute nodes the kiosk demo may take; the rest stay for attendees
+pihpc_event_purge_days: 7                      # event accounts and their files are deleted this many days after they expire
 
 # --- MPI / software ------------------------------------------------------------
 pihpc_default_mpi: openmpi

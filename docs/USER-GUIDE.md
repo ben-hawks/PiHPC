@@ -219,9 +219,9 @@ get:
 - an **initial password**, shown once to the staff member who creates it
 - membership of a **project**, such as `m0001`, which is what your jobs are charged to
 
-<!-- TODO: there is no bulk or self-service account creation; staff create accounts one at a
-     time in the admin panel (portal/pihpc_portal/admin.py:82-101). Nothing in the repo
-     expires or deletes event accounts afterwards. -->
+At workshops and conferences the staff usually print accounts in advance: each attendee gets
+a **slip** with the username, a one-time password and the last day the account works. Event
+accounts end automatically after that day (see [8. Etiquette, limits and help](#8-etiquette-limits-and-help)).
 
 ### 3.2 First login on the portal
 
@@ -236,10 +236,10 @@ get:
    also fine.
 3. Click **Change password**.
 
-<!-- TODO: "Require password change at first login" (must_change) sets shadowLastChange=0,
-     but nothing seems to enforce it: the portal login (portal/pihpc_portal/views.py:125-161)
-     doesn't check it, and sssd.conf.j2 sets no ldap_pwd_policy. Ask users to change it
-     themselves, as above. -->
+**You must change the initial password before you can do anything else.** Until you do, the
+portal shows only **My account**, refuses SSH certificates, and SSH login says
+`Your password was set by the staff. Set your own at https://portal/ first`. The same applies
+after the staff reset your password.
 
 ### 3.4 Set up MFA (required for SSH)
 
@@ -429,9 +429,11 @@ See how much you use and which projects and QOS you have:
 showquota
 ```
 
-<!-- TODO: there are no hard storage quotas; showquota reports usage only
-     (ansible/roles/login/templates/showquota.j2). examples/README.md:87 mentions a
-     "small quota" on $HOME. -->
+`$HOME` and `$SCRATCH` share one **quota of 10 GiB and 200,000 files** (the two
+directories together). Past 10 GiB you have 7 days to tidy up; at 12 GiB, or after the
+7 days, writing fails with `Disk quota exceeded`. `showquota` shows where you stand (the
+numbers are refreshed every 10 minutes). `$CFS` project space has no quota, but please be
+reasonable.
 
 ## 6. Running jobs
 
@@ -452,11 +454,9 @@ module avail
 `openmpi` is loaded for you when you log in. Other modules: `mpich`, `sph` and `pibrot` (the
 demos).
 
-<!-- TODO: examples load modules that the software role doesn't install: python
-     (image-filter, ml-sweep, bio-variants, nbody plots), lammps, espresso, bio, hdf5.
-     ansible/roles/software/templates/ has only openmpi, mpich and demo_app modulefiles;
-     examples/modules.md specifies the missing ones. Those examples fail at
-     "module load" until the modulefiles exist. -->
+Also available: `python` (with NumPy, SciPy, matplotlib and mpi4py), `hdf5`, `lammps`,
+`espresso` (Quantum ESPRESSO) and `bio` (BWA, samtools, bcftools). `module help <name>` says
+what each one gives you.
 
 ### 6.2 The two rules
 
@@ -469,7 +469,7 @@ On PiHPC, as on Perlmutter, you choose:
 |---|---|---|---|
 | `debug` | 30 min | 2 nodes per job, 2 running jobs per user | quick tests: **start here** |
 | `regular` | 4 h | whole nodes | the default; bigger runs |
-| `interactive` | 2 h | 1 job per user; `salloc` and `srun` only | working live on a node |
+| `interactive` | 2 h | 2 jobs per user (a two-part `srun` counts as 2); `salloc` and `srun` only | working live on a node |
 | `shared` | 4 h | 1 node; you get only the cores and memory you ask for | small single-node jobs |
 | `premium` | 4 h | granted by admins | |
 
@@ -579,12 +579,9 @@ module load sph
 srun -q interactive -C vis -n 1 -L display : -q interactive -C cpu -N 2 --ntasks-per-node=4 sph
 ```
 
-<!-- TODO: the kiosk submits each demo with the demo QOS (priority 9000, 12 h limit) on ALL
-     idle compute nodes (ansible/roles/kiosk/templates/pihpc-kiosk.j2:19-33). While a demo
-     runs, attendee jobs pend with reason Resources until someone exits it. Consider
-     capping the kiosk at a few nodes during hands-on sessions. Also unconfirmed: whether
-     the two components of this heterogeneous srun both fit in the interactive QOS's
-     1-job-per-user limit. -->
+Both parts of this command use the `interactive` QOS, and each counts as a job, so it uses
+both of your 2 interactive jobs. Close any other `salloc` first. The kiosk demos themselves
+use at most 4 compute nodes, so the rest stay free for attendees.
 
 ## 7. Your first jobs
 
@@ -706,9 +703,11 @@ The cluster is shared by everyone at the booth, and it has only 28 small nodes.
   logged.
 - Exploring and breaking things is welcome, but only inside your own account.
 
-<!-- TODO: the repo has no documented policy for wiping accounts and data after an event;
-     only the 14-day $SCRATCH purge (pihpc_scratch_purge_days) and nightly home snapshots
-     on head01 exist. State the real policy here once there is one. -->
+**What happens to your account and files after the event.** Event accounts stop working
+after the last day printed on your slip. 7 days later, the account, its `$HOME` and its
+`$SCRATCH` are **deleted** for good. The nightly snapshots of `$HOME` on the head node roll
+over within a week after that, so nothing is kept. Copy what you want before the end (see
+[7.](#7-your-first-jobs) for `scp`). Staff and long-term accounts have no end date.
 
 ### Getting help
 

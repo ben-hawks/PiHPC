@@ -1,0 +1,19 @@
+-- Managed by Ansible (PiHPC)
+help([[
+Quantum ESPRESSO {{ pihpc_module_version }} (Debian package): plane-wave DFT.
+Programs: pw.x, ld1.x, ph.x, pp.x, dos.x, ... Run with srun, e.g.
+    srun pw.x -nk 4 -in scf.in > scf.out
+Built against Debian's default MPI ({{ pihpc_default_mpi }}), which this module loads.
+OMP_NUM_THREADS=1: pure MPI by default.
+ESPRESSO_TMPDIR=$SCRATCH/espresso-tmp: QE's default outdir, so large wavefunction
+files never land in $HOME. Set outdir in your input to override it.
+]])
+whatis("Name: Quantum ESPRESSO")
+whatis("Version: {{ pihpc_module_version }}")
+whatis("Category: materials science, DFT")
+whatis("Description: Debian quantum-espresso (pw.x, ld1.x, ...)")
+depends_on("{{ pihpc_default_mpi }}")
+local user = os.getenv("USER") or ""
+local scratch = os.getenv("SCRATCH") or pathJoin("{{ pihpc_path_scratch }}", user:sub(1, 1), user)
+setenv("OMP_NUM_THREADS", "1")
+setenv("ESPRESSO_TMPDIR", pathJoin(scratch, "espresso-tmp"))

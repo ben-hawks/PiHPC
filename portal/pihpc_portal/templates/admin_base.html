@@ -4,6 +4,7 @@
 <nav class="subnav" aria-label="Admin"><div class="inner">
   <a href="{{ url_for('admin_home') }}" class="{{ 'active' if ep == 'admin_home' }}">Overview</a>
   <a href="{{ url_for('admin_users') }}" class="{{ 'active' if ep.startswith('admin_user') }}">Users</a>
+  <a href="{{ url_for('admin_events') }}" class="{{ 'active' if ep == 'admin_events' }}">Event accounts</a>
   <a href="{{ url_for('admin_groups') }}" class="{{ 'active' if ep.startswith('admin_group') }}">Groups &amp; projects</a>
   <a href="{{ url_for('admin_jobs') }}" class="{{ 'active' if ep == 'admin_jobs' }}">Jobs</a>
   <a href="{{ url_for('admin_nodes') }}" class="{{ 'active' if ep == 'admin_nodes' }}">Nodes</a>

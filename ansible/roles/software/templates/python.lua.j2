@@ -1,0 +1,22 @@
+-- Managed by Ansible (PiHPC)
+help([[
+Python {{ pihpc_module_version }} (Debian /usr/bin/python3) with the scientific stack
+from apt: numpy {{ pihpc_pkg_versions['python3-numpy'] | default('') }}, scipy, scikit-learn, matplotlib, PIL (Pillow), h5py
+and mpi4py {{ pihpc_pkg_versions['python3-mpi4py'] | default('') }}.
+
+mpi4py is built against Debian's default MPI ({{ pihpc_default_mpi }} on this cluster), so this
+module loads the {{ pihpc_default_mpi }} module. Run MPI Python with srun:
+    srun -n 8 python3 my_script.py
+
+PYTHONNOUSERSITE=1: packages in ~/.local are ignored so they cannot break the shared
+stack. Use a virtual environment for your own packages:
+    python3 -m venv --system-site-packages $HOME/venvs/myenv
+MPLBACKEND=Agg: matplotlib writes files (savefig); there is no display on compute nodes.
+]])
+whatis("Name: Python")
+whatis("Version: {{ pihpc_module_version }}")
+whatis("Category: language, data science")
+whatis("Description: python3 with numpy, scipy, scikit-learn, matplotlib, PIL and mpi4py")
+depends_on("{{ pihpc_default_mpi }}")
+setenv("PYTHONNOUSERSITE", "1")
+setenv("MPLBACKEND", "Agg")

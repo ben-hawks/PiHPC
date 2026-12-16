@@ -14,7 +14,9 @@
       today=$(date +%F)
       mkdir -p "$dst"
       latest=$(ls -1d "$dst"/20* 2>/dev/null | tail -n1 || true)
-      rsync -aH --delete ${latest:+--link-dest="$latest"} "$src" "$dst/$today/"
+      # Copies are owned by root, so files a user deletes stop counting against
+      # their disk quota at once. To restore: rsync back, then chown -R USER:USER.
+      rsync -aH --no-owner --no-group --delete ${latest:+--link-dest="$latest"} "$src" "$dst/$today/"
       ls -1d "$dst"/20* | head -n -7 | xargs -r rm -rf
 
 - name: Snapshot timer

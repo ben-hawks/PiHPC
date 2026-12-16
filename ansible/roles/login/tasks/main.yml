@@ -95,4 +95,4 @@
         src: "{{ item }}.j2"
         dest: "/usr/local/bin/{{ item }}"
         mode: "0755"
-      loop: [sqs, showquota]
+      loop: [sqs, showquota, pihpc-projects]

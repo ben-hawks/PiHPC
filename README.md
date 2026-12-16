@@ -177,7 +177,11 @@ node gets a new host certificate automatically.
    warnings, import the cluster CA (`/etc/pihpc/ca.crt` on any node) into your browser. Sign in as an admin from
    `pihpc_initial_admins`. The initial password is in `ansible/secrets/initial-password-<user>`, and
    you must change it.
-2. Enroll MFA (TOTP) on the portal, then create users and projects in the admin panel.
+2. Enroll MFA (TOTP) on the portal, then create users and projects in the admin panel. For an
+   event, create a project, then use **Admin → Event accounts** to make a batch of accounts
+   (`ws01`, `ws02`, …) with an end date, and print the slips. Users must set their own password
+   at first login. The accounts stop working after the end date and are deleted, with their
+   files, 7 days later.
 3. Users log in like on Perlmutter. Use the password plus the OTP:
 
    ```bash

@@ -187,6 +187,34 @@ def v_otp(value):
     return value
 
 
+def v_date(value):
+    """YYYY-MM-DD, returned as a datetime.date."""
+    if not isinstance(value, str) or not re.match(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$", value):
+        raise Invalid("dates are YYYY-MM-DD")
+    try:
+        return datetime.date.fromisoformat(value)
+    except ValueError:
+        raise Invalid("%s is not a real date" % value)
+
+
+def v_date_or_empty(value):
+    return "" if value == "" else v_date(value)
+
+
+def v_int(lo, hi):
+    def check(value):
+        if isinstance(value, bool) or not isinstance(value, int) or not lo <= value <= hi:
+            raise Invalid("must be an integer %d-%d" % (lo, hi))
+        return value
+    return check
+
+
+def v_prefix(value):
+    if not isinstance(value, str) or not re.match(r"^[a-z][a-z0-9_-]{1,27}$", value):
+        raise Invalid("prefix must match ^[a-z][a-z0-9_-]{1,27}$")
+    return value
+
+
 def v_secret_text(value):
     """A password as typed: 1-128 chars, no control characters."""
     if not isinstance(value, str) or not 1 <= len(value) <= 128 or re.search(r"[\x00-\x1f\x7f]", value):
@@ -282,13 +310,20 @@ SPEC = {
     "user-add": ("admin", {"user": (v_user, True), "password": (v_secret_text, False),
                            "name": (v_fullname, False), "email": (v_email, False),
                            "project": (v_group, False), "admin": (v_bool, False),
-                           "shell": (v_shell, False), "must_change": (v_bool, False)}),
+                           "shell": (v_shell, False), "must_change": (v_bool, False),
+                           "expires": (v_date, False)}),
+    "user-bulk-add": ("admin", {"prefix": (v_prefix, True), "count": (v_int(1, 200), True),
+                                "start": (v_int(0, 9999), False), "project": (v_group, False),
+                                "expires": (v_date, True), "must_change": (v_bool, False)}),
+    "users-purge-expired": ("admin", {"grace_days": (v_int(0, 3650), False),
+                                      "dry_run": (v_bool, False)}),
     "user-mod": ("any", {"user": (v_user, True), "lock": (v_bool, False),
                          "shell": (v_shell, False), "name": (v_fullname, False),
-                         "email": (v_email, False), "default_project": (v_group, False)}),
+                         "email": (v_email, False), "default_project": (v_group, False),
+                         "expires": (v_date_or_empty, False)}),
     "user-del": ("admin", {"user": (v_user, True), "purge": (v_bool, False)}),
     "user-passwd": ("any", {"user": (v_user, True), "password": (v_secret_text, True),
-                            "old_password": (v_secret_text, False)}),
+                            "old_password": (v_secret_text, False), "must_change": (v_bool, False)}),
     "group-add": ("admin", {"group": (v_group, True), "description": (v_desc, False),
                             "members": (v_list(v_user), False)}),
     "group-del": ("admin", {"group": (v_group, True)}),
@@ -358,6 +393,8 @@ def load_config(path=CLUSTER_JSON):
     cfg.setdefault("slurm", {}).setdefault("accounting", True)
     cfg.setdefault("password_min_length", 10)
     cfg.setdefault("mfa_issuer", "PiHPC")
+    cfg.setdefault("event_purge_days", 7)
+    cfg.setdefault("demo_user", "pihpc_demo")
     cfg.setdefault("paths", {})
     for k, v in (("homes", "/global/homes"), ("scratch", "/pscratch/sd"), ("cfs", "/global/cfs/cdirs")):
         cfg["paths"].setdefault(k, v)
@@ -560,7 +597,8 @@ class Directory:
         flt = "(&(objectClass=posixAccount)(uid=%s))" % user
         res = self._search(self.people, flt, ["uid", "uidNumber", "gidNumber", "cn", "mail",
                                                "homeDirectory", "loginShell", "shadowExpire",
-                                               "departmentNumber", "userPassword"])
+                                               "departmentNumber", "userPassword",
+                                               "shadowLastChange", "description"])
         if not res:
             return None
         e = res[0]
@@ -685,6 +723,40 @@ class Context:
         if not allow_admin_group and group == self.cfg["admin_group"]:
             raise Denied("refusing to modify the admin group this way")
         return g
+
+
+EPOCH = datetime.date(1970, 1, 1)
+EXPIRY_STASH = "pihpc-expiry:"   # a locked account keeps its expiry day here
+
+
+def expiry_day(last_day):
+    """shadowExpire is the first day the account no longer works; we take the last day it does."""
+    return (last_day - EPOCH).days + 1
+
+
+def today_day():
+    return int(time.time() // 86400)
+
+
+def day_to_date(n):
+    return (EPOCH + datetime.timedelta(days=int(n))).isoformat()
+
+
+def account_expiry(u):
+    """The shadowExpire day of an account, or None; looks through a lock."""
+    exp = str(u.get("shadowExpire", "") or "")
+    if exp and exp != "1":
+        return int(exp)
+    desc = u.get("description") or ""
+    for d in (desc if isinstance(desc, list) else [desc]):
+        if str(d).startswith(EXPIRY_STASH):
+            return int(str(d)[len(EXPIRY_STASH):])
+    return None
+
+
+def must_change(u):
+    """shadowLastChange 0 means "change the password before anything else"."""
+    return str(u.get("shadowLastChange", "")) == "0"
 
 
 def is_project(group):
@@ -862,6 +934,10 @@ def cmd_user_add(ctx, a):
         attrs["mail"] = a["email"]
     if a.get("project"):
         attrs["departmentNumber"] = a["project"]
+    if a.get("expires"):
+        if expiry_day(a["expires"]) <= today_day():
+            raise Invalid("expires: the last day must be today or later")
+        attrs["shadowExpire"] = expiry_day(a["expires"])
     d.add(d.group_dn(user), ["posixGroup"], {"cn": user, "gidNumber": uid,
                                              "description": "User private group of %s" % user})
     try:
@@ -883,6 +959,8 @@ def cmd_user_add(ctx, a):
         d.member(cfg["admin_group"], user, True)
     flush_nss_cache()
     res = {"user": user, "uidNumber": uid, "gidNumber": uid, "home": home, "scratch": scratch}
+    if a.get("expires"):
+        res["expires"] = a["expires"].isoformat()
     if generated:
         res["initial_password"] = password
     return res
@@ -890,7 +968,7 @@ def cmd_user_add(ctx, a):
 
 def cmd_user_mod(ctx, a):
     user = a["user"]
-    admin_keys = {"lock", "shell", "name", "email"}
+    admin_keys = {"lock", "shell", "name", "email", "expires"}
     if admin_keys & set(a) or user != ctx.caller:
         ctx.require_admin()
     u = ctx.managed_user(user)
@@ -910,6 +988,14 @@ def cmd_user_mod(ctx, a):
         changes["departmentNumber"] = p
         if accounting(ctx):
             sacctmgr(ctx, "modify", "user", "where", "name=" + user, "set", "defaultaccount=" + p)
+    locked = str(u.get("shadowExpire", "")) == "1"
+    expiry = account_expiry(u)
+    if "expires" in a:
+        expiry = expiry_day(a["expires"]) if a["expires"] else None
+        if locked and not ("lock" in a and not a["lock"]):
+            changes["description"] = [EXPIRY_STASH + str(expiry)] if expiry else []
+        else:
+            changes["shadowExpire"] = [expiry] if expiry else []
     if "lock" in a:
         if a["lock"] and user == ctx.caller:
             raise Fail("refusing to lock your own account")
@@ -920,15 +1006,74 @@ def cmd_user_mod(ctx, a):
         if a["lock"]:
             changes["userPassword"] = [p if p.startswith(b"!") else b"!" + p for p in pws]
             changes["shadowExpire"] = 1
+            changes["description"] = [EXPIRY_STASH + str(expiry)] if expiry else []
         else:
             changes["userPassword"] = [p[1:] if p.startswith(b"!") else p for p in pws]
-            changes["shadowExpire"] = []
+            changes["shadowExpire"] = [expiry] if expiry else []
+            changes["description"] = []
         if not changes["userPassword"]:
             del changes["userPassword"]
     if changes:
         d.replace(d.user_dn(user), changes)
     flush_nss_cache()
     return {"user": user, "changed": sorted(k for k in a if k != "user")}
+
+
+def cmd_user_bulk_add(ctx, a):
+    """Event accounts: PREFIX01..PREFIXnn with generated passwords and an expiry."""
+    d = ctx.dir
+    start = a.get("start", 1)
+    width = max(2, len(str(start + a["count"] - 1)))
+    names = ["%s%0*d" % (a["prefix"], width, i) for i in range(start, start + a["count"])]
+    for n in names:
+        v_user(n)
+    pw_names, _ = local_names("/etc/passwd")
+    gr_names, _ = local_names("/etc/group")
+    taken = [n for n in names if n in pw_names or n in gr_names or d.get_user(n) or d.get_group(n)]
+    if taken:
+        raise Fail("already exist: %s" % ", ".join(taken[:10]))
+    if expiry_day(a["expires"]) <= today_day():
+        raise Invalid("expires: the last day must be today or later")
+    if a.get("project"):
+        ctx.managed_group(a["project"])
+    created = []
+    for n in names:
+        res = cmd_user_add(ctx, {"user": n, "project": a.get("project"), "expires": a["expires"],
+                                 "must_change": a.get("must_change", True)})
+        created.append({"user": n, "password": res["initial_password"]})
+    return {"accounts": created, "users": names, "expires": a["expires"].isoformat(),
+            "project": a.get("project") or ""}
+
+
+def cmd_users_purge_expired(ctx, a):
+    """Delete accounts (and their $HOME and $SCRATCH) whose expiry passed more
+    than grace_days ago. Admins and the kiosk account are never touched."""
+    cfg, d = ctx.cfg, ctx.dir
+    grace = a.get("grace_days", cfg.get("event_purge_days", 7))
+    dry = a.get("dry_run", True)
+    admins = set((d.get_group(cfg["admin_group"]) or {"memberUid": []})["memberUid"])
+    keep = admins | {cfg.get("demo_user", ""), ctx.caller}
+    res = d._search(d.people, "(objectClass=posixAccount)",
+                    ["uid", "uidNumber", "shadowExpire", "description"])
+    today = today_day()
+    due = []
+    for e in res:
+        u = {k: (v[0] if isinstance(v, list) and len(v) == 1 else v) for k, v in e.items()}
+        exp = account_expiry(u)
+        if exp is None or u["uid"] in keep:
+            continue
+        if not cfg["uid_min"] <= int(u["uidNumber"]) <= cfg["uid_max"]:
+            continue
+        if exp + grace <= today:
+            due.append((u["uid"], exp))
+    due.sort()
+    out = {"dry_run": dry, "grace_days": grace,
+           "expired": [{"user": n, "expired_on": day_to_date(x)} for n, x in due], "purged": []}
+    if not dry:
+        for n, _ in due:
+            cmd_user_del(ctx, {"user": n, "purge": True})
+            out["purged"].append(n)
+    return out
 
 
 def cmd_user_del(ctx, a):
@@ -968,8 +1113,10 @@ def cmd_user_passwd(ctx, a):
         ctx.require_admin()
     u = ctx.managed_user(user)
     password_policy(a["password"], user, ctx.cfg["password_min_length"])
+    if a.get("must_change") and user == ctx.caller:
+        raise Fail("must_change is for resetting someone else's password")
     ctx.dir.set_password(user, a["password"])
-    changes = {"shadowLastChange": int(time.time() // 86400)}
+    changes = {"shadowLastChange": 0 if a.get("must_change") else int(time.time() // 86400)}
     if str(u.get("shadowExpire", "")) == "1":
         # keep a locked account locked after a password reset
         fresh = ctx.dir.get_user(user)
@@ -977,7 +1124,7 @@ def cmd_user_passwd(ctx, a):
         pws = pws if isinstance(pws, list) else [pws]
         changes["userPassword"] = [p if p.startswith(b"!") else b"!" + p for p in pws]
     ctx.dir.replace(ctx.dir.user_dn(user), changes)
-    return {"user": user, "password_changed": True}
+    return {"user": user, "password_changed": True, "must_change": bool(a.get("must_change"))}
 
 
 def cmd_group_add(ctx, a, project=False):
@@ -1110,6 +1257,8 @@ def cmd_mfa_enroll(ctx, a):
     now = time.time()
     pending = {k: v for k, v in pending.items() if now - v.get("created", 0) < MFA_PENDING_TTL}
     if a["action"] == "begin":
+        if must_change(ctx.dir.get_user(user)):
+            raise Denied("set a new password first")
         if oath_secret(cfg, user) is not None:
             if not a.get("current_code"):
                 raise Denied("you already have MFA; enter a current one-time password to replace it")
@@ -1166,8 +1315,13 @@ def cmd_ssh_sign(ctx, a):
     u = ctx.managed_user(user)
     if str(u.get("shadowExpire", "")) == "1":
         raise Denied("account is locked")
+    exp = account_expiry(u)
+    if exp is not None and exp <= today_day():
+        raise Denied("account expired on %s" % day_to_date(exp - 1))
     if not ctx.dir.check_password(user, a["password"]):
         raise Denied("invalid password")
+    if must_change(u):
+        raise Denied("you must set a new password on the portal before getting a certificate")
     if oath_secret(cfg, user) is not None:
         if not a.get("otp"):
             raise Denied("one-time password required")
@@ -1275,6 +1429,8 @@ HANDLERS = {
     "user-add": cmd_user_add,
     "user-mod": cmd_user_mod,
     "user-del": cmd_user_del,
+    "user-bulk-add": cmd_user_bulk_add,
+    "users-purge-expired": cmd_users_purge_expired,
     "user-passwd": cmd_user_passwd,
     "group-add": lambda c, a: cmd_group_add(c, a, project=False),
     "group-del": cmd_group_del,
@@ -1325,12 +1481,13 @@ def audit(ctx_caller, sudo_user, sub, args, ok, error=None, result=None):
         keep = {k: v for k, v in result.items()
                 if k in ("uidNumber", "gidNumber", "serial", "key_id", "fingerprint", "valid",
                          "previous_state", "owner", "valid_otp", "enrolled", "kept_dirs",
-                         "removed_dirs", "was_enrolled")}
+                         "removed_dirs", "was_enrolled", "users", "expires", "purged",
+                         "dry_run", "must_change")}
         if "valid" in result and sub == "mfa-verify":
             keep["valid"] = result["valid"]
         if keep:
             entry["result"] = keep
-    line = json.dumps(entry, sort_keys=True)
+    line = json.dumps(entry, sort_keys=True, default=str)
     try:
         os.makedirs(os.path.dirname(AUDIT_LOG), mode=0o750, exist_ok=True)
         fd = os.open(AUDIT_LOG, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o640)

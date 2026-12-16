@@ -1,0 +1,41 @@
+---
+# Thin modulefiles for the Debian-packaged applications the example catalogue
+# loads (examples/modules.md). A module is only written when its package is
+# installed, so a site without examples/packages.txt gets none of them.
+- name: Application package versions
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: set -o pipefail; dpkg-query -W -f '${Version}' {{ item }} | sed -e 's/^[0-9]*://' -e 's/[-+~].*//'
+  loop: "{{ pihpc_app_module_packages }}"
+  register: pihpc_app_pkg_versions
+  changed_when: false
+  failed_when: false
+
+- name: Application package version table
+  ansible.builtin.set_fact:
+    pihpc_pkg_versions: >-
+      {{ dict(pihpc_app_pkg_versions.results | selectattr('rc', 'equalto', 0) | rejectattr('stdout', 'equalto', '')
+              | map(attribute='item') | zip(pihpc_app_pkg_versions.results | selectattr('rc', 'equalto', 0)
+              | rejectattr('stdout', 'equalto', '') | map(attribute='stdout'))) }}
+
+- name: Application modulefile directories
+  ansible.builtin.file:
+    path: "{{ pihpc_modulefiles }}/{{ item.name }}"
+    state: directory
+    mode: "0755"
+  loop: "{{ pihpc_app_modules }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.packages | difference(pihpc_pkg_versions.keys() | list) | length == 0
+
+- name: Application modulefiles
+  ansible.builtin.template:
+    src: "{{ item.name }}.lua.j2"
+    dest: "{{ pihpc_modulefiles }}/{{ item.name }}/{{ pihpc_module_version }}.lua"
+    mode: "0644"
+  vars:
+    pihpc_module_version: "{{ item.version | default(pihpc_pkg_versions[item.packages[0]]) }}"
+  loop: "{{ pihpc_app_modules }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.packages | difference(pihpc_pkg_versions.keys() | list) | length == 0

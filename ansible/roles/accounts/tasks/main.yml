@@ -116,3 +116,37 @@
     label: "{{ item.item.user | default('') }}"
   when: item.stdout is defined and 'initial_password' in item.stdout
   no_log: true
+
+# Event accounts expire on their last day (sssd refuses them from the next day)
+# and are deleted with their $HOME and $SCRATCH pihpc_event_purge_days later.
+- name: Expired-account purge
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.name }}"
+    mode: "0644"
+    content: "{{ item.content }}"
+  loop:
+    - name: pihpc-account-purge.service
+      content: |
+        [Unit]
+        Description=PiHPC: delete event accounts {{ pihpc_event_purge_days }} days after they expire
+        After=slapd.service
+        [Service]
+        Type=oneshot
+        ExecStart=/usr/local/sbin/pihpc-admin users-purge-expired --json-args '{"dry_run": false}'
+    - name: pihpc-account-purge.timer
+      content: |
+        [Unit]
+        Description=Daily expired-account purge
+        [Timer]
+        OnCalendar=*-*-* 04:15
+        Persistent=true
+        [Install]
+        WantedBy=timers.target
+  register: pihpc_purge_units
+
+- name: Expired-account purge timer enabled
+  ansible.builtin.systemd_service:
+    name: pihpc-account-purge.timer
+    enabled: true
+    state: started
+    daemon_reload: "{{ pihpc_purge_units is changed }}"

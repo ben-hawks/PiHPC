@@ -1,16 +1,42 @@
 #!/bin/bash
-# Managed by Ansible (PiHPC): storage usage and Slurm projects for the current user
+# Managed by Ansible (PiHPC): storage usage, quota and Slurm projects for the current user
 set -u
 u0=${USER:0:1}
-printf '%-28s %10s\n' "File system" "Used"
+report={{ pihpc_path_software }}/pihpc/quota/$USER
+
+gib() { awk -v k="$1" 'BEGIN { printf "%.2f GiB", k / 1048576 }'; }
+
+printf '%-28s %10s\n' "Directory" "Used"
 for d in "$HOME" "{{ pihpc_path_scratch }}/$u0/$USER"; do
     [[ -d "$d" ]] && printf '%-28s %10s\n' "$d" "$(du -sh "$d" 2>/dev/null | cut -f1)"
 done
 for g in $(id -Gn); do
     [[ -d "{{ pihpc_path_cfs }}/$g" ]] && printf '%-28s %10s\n' "{{ pihpc_path_cfs }}/$g" "$(du -sh "{{ pihpc_path_cfs }}/$g" 2>/dev/null | cut -f1)"
 done
+
 echo
-echo "Projects (Slurm accounts) and QOS:"
+if [[ -r $report ]]; then
+    used_kb=0 soft_kb=0 hard_kb=0 files=0 files_soft=0 files_hard=0 updated="?"
+    while IFS='=' read -r k v; do
+        case $k in used_kb|soft_kb|hard_kb|files|files_soft|files_hard|updated) printf -v "$k" '%s' "$v" ;; esac
+    done < "$report"
+    if (( soft_kb > 0 && hard_kb > 0 )); then
+        echo "Quota for \$HOME and \$SCRATCH together (as of $updated):"
+        printf '  Space: %s of %s' "$(gib "$used_kb")" "$(gib "$soft_kb")"
+        printf ' (%d%%); writes fail at %s\n' $(( used_kb * 100 / soft_kb )) "$(gib "$hard_kb")"
+        printf '  Files: %d of %d; creating files fails at %d\n' "$files" "$files_soft" "$files_hard"
+        if (( used_kb > soft_kb || files > files_soft )); then
+            echo "  OVER QUOTA: delete files now. After 7 days over, writes fail even below the hard limit."
+        fi
+    else
+        echo "\$HOME and \$SCRATCH use $(gib "$used_kb") (as of $updated). No quota is set."
+    fi
+else
+    echo "No quota report yet: it is written every 10 minutes."
+fi
+
+echo
+echo "Projects (Slurm accounts) and QOS: see also pihpc-projects"
 sacctmgr -n -P show assoc user="$USER" format=account,qos,defaultqos 2>/dev/null \
   | awk -F'|' '{printf "  %-10s qos=%s default=%s\n", $1, $2, $3}'
 echo

@@ -1,0 +1,93 @@
+---
+# Per-user disk quotas on the head's file system that holds $HOME and $SCRATCH.
+# Both live on the same SSD, so one kernel user quota covers them together; the
+# limits are pihpc_quota_soft_gb / pihpc_quota_hard_gb (and the inode limits).
+# Clients cannot ask the head for quotas over NFSv4 without rpc.rquotad, so the
+# head writes each user's numbers to a small file that only that user can read
+# (software tree, read-only on clients), and showquota prints it.
+- name: Quota tools
+  ansible.builtin.apt:
+    name: quota
+    state: present
+
+- name: File system that holds the home directories
+  ansible.builtin.command: findmnt -n -o TARGET -T {{ pihpc_path_homes }}
+  register: pihpc_quota_fs
+  changed_when: false
+
+- name: Quota sync script
+  ansible.builtin.template:
+    src: pihpc-quota-sync.j2
+    dest: /usr/local/sbin/pihpc-quota-sync
+    mode: "0755"
+
+- name: Mount option usrquota on that file system
+  ansible.builtin.replace:
+    path: /etc/fstab
+    regexp: '^(\S+\s+{{ pihpc_quota_fs.stdout | regex_escape }}\s+ext4\s+)(?!\S*usrquota)(\S+)'
+    replace: '\1\2,usrquota'
+  register: pihpc_quota_fstab
+
+# Must happen now, before quotacheck below, so not a handler; the fstab line is
+# edited in place above, so the mount module (which owns whole lines) is not used.
+- name: Remount with quotas  # noqa: command-instead-of-module no-handler
+  ansible.builtin.command: mount -o remount {{ pihpc_quota_fs.stdout }}
+  when: pihpc_quota_fstab is changed
+  changed_when: true
+
+- name: Quota files
+  ansible.builtin.command: quotacheck -cum {{ pihpc_quota_fs.stdout }}
+  args:
+    creates: "{{ pihpc_quota_fs.stdout | regex_replace('/$', '') }}/aquota.user"
+
+# A kernel without quota support leaves quotas off: showquota then reports usage
+# only, and the play says so rather than failing.
+- name: Quotas on
+  ansible.builtin.shell: |
+    set -o pipefail
+    modprobe quota_v2 2>/dev/null || true
+    if quotaon -pu {{ pihpc_quota_fs.stdout }} | grep -q ' is off'; then
+      quotaon -u {{ pihpc_quota_fs.stdout }} && echo changed
+    fi
+  args:
+    executable: /bin/bash
+  register: pihpc_quota_on
+  changed_when: "'changed' in pihpc_quota_on.stdout"
+  failed_when: false
+
+- name: Warn when quotas could not be turned on
+  ansible.builtin.debug:
+    msg: "Disk quotas are OFF on {{ pihpc_quota_fs.stdout }}: {{ pihpc_quota_on.stderr | default('') }}"
+  when: pihpc_quota_on.rc | default(0) != 0
+
+- name: Quota sync timer
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.name }}"
+    mode: "0644"
+    content: "{{ item.content }}"
+  loop:
+    - name: pihpc-quota-sync.service
+      content: |
+        [Unit]
+        Description=PiHPC: default quotas for new users, and the showquota report
+        [Service]
+        Type=oneshot
+        Nice=19
+        ExecStart=/usr/local/sbin/pihpc-quota-sync
+    - name: pihpc-quota-sync.timer
+      content: |
+        [Unit]
+        Description=PiHPC quota sync every 10 minutes
+        [Timer]
+        OnBootSec=2min
+        OnUnitActiveSec=10min
+        [Install]
+        WantedBy=timers.target
+  register: pihpc_quota_units
+
+- name: Quota sync timer running
+  ansible.builtin.systemd_service:
+    name: pihpc-quota-sync.timer
+    enabled: true
+    state: started
+    daemon_reload: "{{ pihpc_quota_units is changed }}"

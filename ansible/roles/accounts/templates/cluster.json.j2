@@ -15,12 +15,20 @@
     "groups_ou": "ou=groups",
     "ca_cert": "/etc/pihpc/ca.crt"
   },
+{% if pihpc_user_net | bool %}
+  "attendee_net": {
+    "portal": {{ pihpc_head_user_ip | to_json }},
+    "login": {{ groups['login'] | map('extract', hostvars, 'pihpc_user_ip') | select('defined') | list | to_json }}
+  },
+{% endif %}
   "uid_min": {{ pihpc_uid_min }},
   "project_gid_min": {{ pihpc_project_gid_min }},
   "admin_group": {{ pihpc_admin_group | to_json }},
   "portal_user": "pihpc_portal",
   "mfa_issuer": {{ pihpc_cluster_name | to_json }},
   "password_min_length": 10,
+  "demo_user": {{ pihpc_demo_user | to_json }},
+  "event_purge_days": {{ pihpc_event_purge_days }},
   "paths": {
     "homes": {{ pihpc_path_homes | to_json }},
     "scratch": {{ pihpc_path_scratch | to_json }},

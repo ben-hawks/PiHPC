@@ -1,0 +1,15 @@
+-- Managed by Ansible (PiHPC)
+help([[
+LAMMPS {{ pihpc_module_version }} (Debian package): classical molecular dynamics.
+Binary: lmp. The OPENMP package is included; run hybrid MPI+OpenMP jobs with
+    export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
+    srun lmp -sf omp -pk omp $OMP_NUM_THREADS -in in.melt
+Built against Debian's default MPI ({{ pihpc_default_mpi }}), which this module loads.
+Potential files: $LAMMPS_POTENTIALS
+]])
+whatis("Name: LAMMPS")
+whatis("Version: {{ pihpc_module_version }}")
+whatis("Category: molecular dynamics")
+whatis("Description: Debian lammps (binary lmp, OPENMP package included)")
+depends_on("{{ pihpc_default_mpi }}")
+setenv("LAMMPS_POTENTIALS", "/usr/share/lammps/potentials")

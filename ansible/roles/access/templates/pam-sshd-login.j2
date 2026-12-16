@@ -7,6 +7,8 @@ auth    [success=ok user_unknown=ignore default=die]    pam_oath.so usersfile=/e
 {% endif %}
 account    required     pam_nologin.so
 @include common-account
+# A staff-set password must be replaced on the portal first
+account    required     pam_exec.so quiet stdout /usr/local/sbin/pihpc-pwcheck
 session [success=ok ignore=ignore module_unknown=ignore default=bad] pam_selinux.so close
 session    required     pam_loginuid.so
 session    optional     pam_keyinit.so force revoke

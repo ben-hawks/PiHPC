@@ -23,13 +23,13 @@ class AdminHelper:
         self.pihpc_admin = config.get("pihpc_admin")
         self.timeout = config.getint("helper_timeout")
 
-    def call(self, sub, caller, **args):
+    def call(self, sub, caller, _timeout=None, **args):
         args = {k: v for k, v in args.items() if v is not None}
         cmd = [self.sudo, "-n", self.pihpc_admin, sub, "--caller", caller, "--json-args", "-"]
         try:
             p = subprocess.run(cmd, input=json.dumps(args), stdout=subprocess.PIPE,
                                stderr=subprocess.PIPE, universal_newlines=True,
-                               timeout=self.timeout)
+                               timeout=_timeout or self.timeout)
         except subprocess.TimeoutExpired:
             raise HelperError("the admin helper timed out")
         except OSError as exc:

@@ -4,6 +4,7 @@ The portal only renders forms and passes validated requests to pihpc-admin; the
 authorization decision is repeated in pihpc-admin itself.
 """
 
+import datetime
 import functools
 import re
 
@@ -109,6 +110,42 @@ def register(app):
         projects = [g_ for g_ in app.directory.managed_groups() if g_["project"]]
         return render_template("admin_users.html", users=users, q=q, admins=admins, projects=projects)
 
+    # ------------------------------------------------------------ event accounts
+    @app.route("/admin/events", methods=["GET", "POST"])
+    @admin_view
+    def admin_events():
+        projects = [g_ for g_ in app.directory.managed_groups() if g_["project"]]
+        if request.method == "POST" and form("action") == "create":
+            try:
+                count = int(form("count", "0"))
+            except ValueError:
+                count = 0
+            res = helper_call("user-bulk-add", None, prefix=form("prefix").lower(), count=count,
+                              project=form("project") or None, expires=form("expires"),
+                              must_change=checkbox("must_change"), _timeout=900)
+            if res:
+                flash("Created %d accounts. The passwords are shown only on this page: print "
+                      "it now." % len(res["accounts"]), "ok")
+                net = app.pihpc_cfg.cluster.get("attendee_net") or {}
+                return render_template("admin_event_slips.html", res=res, net=net)
+            return redirect(url_for("admin_events"))
+        if request.method == "POST" and form("action") == "purge":
+            try:
+                grace = int(form("grace_days", "0"))
+            except ValueError:
+                grace = -1
+            res = helper_call("users-purge-expired", None, grace_days=grace, dry_run=False,
+                              _timeout=900)
+            if res:
+                flash("Deleted %d expired account(s) and their files: %s" % (
+                    len(res["purged"]), ", ".join(res["purged"]) or "none"), "ok")
+            return redirect(url_for("admin_events"))
+        users = [u for u in app.directory.list_users() if u.get("expires")]
+        today = datetime.date.today().isoformat()
+        purge_days = int(app.pihpc_cfg.cluster.get("event_purge_days", 7))
+        return render_template("admin_events.html", users=users, projects=projects, today=today,
+                               purge_days=purge_days)
+
     @app.route("/admin/users/<user>")
     @admin_view
     def admin_user(user):
@@ -148,7 +185,10 @@ def register(app):
             if not pw:
                 flash("Enter a new password.", "error")
             else:
-                helper_call("user-passwd", "Password for %s reset." % user, user=user, password=pw)
+                helper_call("user-passwd", "Password for %s reset." % user, user=user, password=pw,
+                            must_change=checkbox("must_change"))
+        elif action == "expires":
+            helper_call("user-mod", "End date updated.", user=user, expires=form("expires"))
         elif action == "mfa-reset":
             helper_call("mfa-reset", "MFA for %s reset; they must enroll again." % user, user=user)
         elif action == "default-project":

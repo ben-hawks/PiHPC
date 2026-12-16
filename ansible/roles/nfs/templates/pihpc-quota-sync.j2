@@ -1,0 +1,44 @@
+#!/bin/bash
+# Managed by Ansible (PiHPC): give new cluster users the default disk quota, and
+# write each user's usage and limits where showquota can read them.
+set -euo pipefail
+fs=$(findmnt -n -o TARGET -T {{ pihpc_path_homes }})
+dev=$(findmnt -n -o SOURCE -T {{ pihpc_path_homes }})
+out={{ pihpc_path_software }}/pihpc/quota
+soft_kb=$(( {{ pihpc_quota_soft_gb }} * 1024 * 1024 ))
+hard_kb=$(( {{ pihpc_quota_hard_gb }} * 1024 * 1024 ))
+install -d -m 0711 "$out"
+
+# Every cluster user has a home directory; SSSD does not enumerate, so start from those
+for home in {{ pihpc_path_homes }}/?/*/; do
+    user=$(basename "$home")
+    uid=$(id -u "$user" 2>/dev/null) || continue
+    (( uid >= {{ pihpc_uid_min }} )) || continue
+    # repquota-style numbers: blocks (KiB) used, soft, hard; inodes used, soft, hard
+    read -r bused bsoft bhard iused isoft ihard < <(
+        quota -v -w -p -u "$user" 2>/dev/null | awk -v dev="$dev" '
+            $1 == dev { print $2+0, $3+0, $4+0, $6+0, $7+0, $8+0; found=1 }
+            END { if (!found) print 0, 0, 0, 0, 0, 0 }')
+    # Quotas off (kernel without quota support): report usage only, set nothing
+    if ! quotaon -pu "$fs" 2>/dev/null | grep -q ' is on'; then
+        bused=$(du -sk -x "$home" {{ pihpc_path_scratch }}/"${user:0:1}/$user" 2>/dev/null | awk '{s+=$1} END {print s+0}')
+        bsoft=0 bhard=0 iused=0 isoft=0 ihard=0
+    # Never touch a limit an admin set by hand: only users with no limits get the default
+    elif [[ $bsoft == 0 && $bhard == 0 && $isoft == 0 && $ihard == 0 ]]; then
+        setquota -u "$user" "$soft_kb" "$hard_kb" \
+            {{ pihpc_quota_inodes_soft }} {{ pihpc_quota_inodes_hard }} "$fs"
+        bsoft=$soft_kb bhard=$hard_kb isoft={{ pihpc_quota_inodes_soft }} ihard={{ pihpc_quota_inodes_hard }}
+    fi
+    tmp=$(mktemp "$out/.$user.XXXXXX")
+    printf 'used_kb=%s\nsoft_kb=%s\nhard_kb=%s\nfiles=%s\nfiles_soft=%s\nfiles_hard=%s\nupdated=%s\n' \
+        "$bused" "$bsoft" "$bhard" "$iused" "$isoft" "$ihard" "$(date '+%Y-%m-%d %H:%M')" > "$tmp"
+    chown "root:$uid" "$tmp"
+    chmod 0640 "$tmp"
+    mv -f "$tmp" "$out/$user"
+done
+
+# Reports of deleted users
+for f in "$out"/*; do
+    [[ -e $f ]] || continue
+    getent passwd "$(basename "$f")" > /dev/null || rm -f "$f"
+done

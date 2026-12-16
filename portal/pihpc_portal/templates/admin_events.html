@@ -1,0 +1,46 @@
+{% extends "admin_base.html" %}
+{% from "macros.html" import csrf with context %}
+{% block title %}Event accounts{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Event accounts</h1><div class="muted">Accounts for a workshop or a conference: made in bulk, printed on slips, and deleted after the event.</div></div>
+</div>
+<div class="grid two">
+<section class="panel">
+  <h2>Create accounts</h2>
+  <form method="post" class="stack">{{ csrf() }}<input type="hidden" name="action" value="create">
+    <label>Name prefix <span class="hint">Accounts are named prefix01, prefix02, …</span><input type="text" name="prefix" required pattern="[a-z][a-z0-9_\-]{1,27}" placeholder="sc26-" autocapitalize="none" spellcheck="false"></label>
+    <label>How many <input type="number" name="count" min="1" max="200" value="20" required></label>
+    <label>Project <span class="hint">Their default Slurm account and $CFS group.</span>
+      <select name="project"><option value="">— none —</option>{% for p in projects %}<option value="{{ p.cn }}">{{ p.cn }} · {{ p.description }}</option>{% endfor %}</select>
+    </label>
+    <label>Last day of access <input type="date" name="expires" min="{{ today }}" required></label>
+    <label class="check"><input type="checkbox" name="must_change" value="1" checked> Users must set their own password at first login</label>
+    <button type="submit">Create and print slips</button>
+    <p class="small muted">Each account gets a generated password, <code>$HOME</code> and <code>$SCRATCH</code>. From the day after the last day, logins are refused; {{ purge_days }} days later the account and its files are deleted automatically.</p>
+  </form>
+</section>
+<section class="panel">
+  <h2>Accounts with an end date</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Username</th><th>Default project</th><th>Last day</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for u in users %}
+      <tr>
+        <td class="mono"><a href="{{ url_for('admin_user', user=u.uid) }}">{{ u.uid }}</a></td>
+        <td class="mono">{{ u.default_project or '—' }}</td>
+        <td class="mono">{{ u.expires }}</td>
+        <td>{% if u.expires < today %}<span class="badge s-bad">expired</span>{% elif u.locked %}<span class="badge s-bad">locked</span>{% elif u.must_change %}<span class="badge s-warn">not used yet</span>{% else %}<span class="badge s-ok">active</span>{% endif %}</td>
+      </tr>
+    {% else %}<tr><td colspan="4" class="empty">No accounts with an end date.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  <h3>Delete expired accounts now</h3>
+  <form method="post" class="inline" data-confirm="Delete every expired account and its files? This cannot be undone.">{{ csrf() }}<input type="hidden" name="action" value="purge">
+    <label>Expired at least <input type="number" name="grace_days" min="0" max="3650" value="0"> days ago</label>
+    <button class="danger">Delete</button>
+  </form>
+  <p class="small muted">Deletes the LDAP account, Slurm association, <code>$HOME</code> and <code>$SCRATCH</code>. Administrators and the kiosk account are never deleted. The nightly home snapshots keep a copy until they rotate out.</p>
+</section>
+</div>
+{% endblock %}

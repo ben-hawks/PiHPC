@@ -18,7 +18,15 @@
       <dt>Shell</dt><dd class="mono">{{ info.shell }}</dd>
       <dt>Email</dt><dd>{{ info.mail or '—' }}</dd>
       <dt>Default project</dt><dd class="mono">{{ info.default_project or '—' }}</dd>
+      <dt>Last day</dt><dd class="mono">{{ info.expires or 'no end date' }}</dd>
+      <dt>Password</dt><dd>{% if info.must_change %}<span class="badge s-warn">must change</span>{% else %}set by the user{% endif %}</dd>
     </dl>
+    <h3>End date</h3>
+    <form method="post" action="{{ url_for('admin_user_action', user=info.uid, action='expires') }}" class="inline">{{ csrf() }}
+      <label>Last day of access <input type="date" name="expires" value="{{ info.expires }}"></label>
+      <button class="secondary">Save</button>
+    </form>
+    <p class="small muted">Leave empty for no end date. Expired accounts are deleted with their files after the grace period (Event accounts page).</p>
     <h3>Edit profile</h3>
     <form method="post" action="{{ url_for('admin_user_action', user=info.uid, action='profile') }}" class="stack">{{ csrf() }}
       <label>Full name <input type="text" name="name" value="{{ info.name }}" maxlength="64"></label>
@@ -40,6 +48,7 @@
     <h3>Reset password</h3>
     <form method="post" action="{{ url_for('admin_user_action', user=info.uid, action='password') }}" class="stack">{{ csrf() }}
       <label>New password <input type="password" name="password" autocomplete="new-password" required></label>
+      <label class="check"><input type="checkbox" name="must_change" value="1" checked> Require a new password at next login</label>
       <button class="secondary">Set password</button>
     </form>
   </section>

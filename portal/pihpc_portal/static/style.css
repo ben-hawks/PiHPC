@@ -233,3 +233,16 @@ pre.block { background: var(--panel-2); border: 1px solid var(--border); border-
   .topbar .inner { gap: 0.5rem; padding: 0.4rem 0.8rem; }
   main { padding: 0.8rem; }
 }
+
+/* Event account slips: 2 per row on screen and paper */
+.slips { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0.8rem; }
+.slip { border: 1px dashed var(--muted, #888); border-radius: 6px; padding: 0.7rem 0.9rem; break-inside: avoid; }
+.slip-head { font-weight: 650; margin-bottom: 0.3rem; }
+.slip dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.15rem 0.7rem; margin: 0 0 0.4rem; }
+.slip dt { color: var(--muted, #666); }
+.slip dd { margin: 0; word-break: break-all; }
+@media print {
+  .topbar, .subnav, .flashes, .noprint, footer { display: none !important; }
+  .slips { grid-template-columns: 1fr 1fr; }
+  body, .slip { background: #fff; color: #000; }
+}

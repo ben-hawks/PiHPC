@@ -1,0 +1,13 @@
+-- Managed by Ansible (PiHPC)
+help([[
+Bioinformatics bundle (Debian {{ pihpc_module_version }} packages, all in /usr/bin):
+    bwa      {{ pihpc_pkg_versions['bwa'] | default('') }}   read alignment
+    samtools {{ pihpc_pkg_versions['samtools'] | default('') }}   SAM/BAM sort, index, flagstat
+    bcftools {{ pihpc_pkg_versions['bcftools'] | default('') }}   variant calling and VCF/BCF tools
+On Perlmutter you would load these one by one or use conda; one bundle keeps
+`module avail` short. Nothing is set: the module documents what is installed.
+]])
+whatis("Name: bio")
+whatis("Version: {{ pihpc_module_version }}")
+whatis("Category: bioinformatics")
+whatis("Description: bwa {{ pihpc_pkg_versions['bwa'] | default('') }}, samtools {{ pihpc_pkg_versions['samtools'] | default('') }}, bcftools {{ pihpc_pkg_versions['bcftools'] | default('') }}")

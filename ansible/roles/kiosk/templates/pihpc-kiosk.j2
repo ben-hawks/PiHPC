@@ -7,7 +7,8 @@
 set -u
 next="${1:-sph}"
 ranks_per_node=4
-max_nodes={{ groups['compute'] | length }}
+# Cap the demo so attendees' jobs still find idle nodes (pihpc_kiosk_max_nodes)
+max_nodes={{ [pihpc_kiosk_max_nodes | int, groups['compute'] | length] | min }}
 
 while :; do
     case "$next" in
@@ -15,7 +16,7 @@ while :; do
         *) echo "pihpc-kiosk: '$next' selected, leaving the console to users"; exit 0 ;;
     esac
 
-    # Use the idle compute nodes (at least one; wait if everything is busy)
+    # Use idle compute nodes, up to the cap (at least one; wait if everything is busy)
     idle=$(sinfo -h -p cpu -t idle -o '%D' 2>/dev/null | awk '{s+=$1} END {print s+0}')
     nodes=${idle:-0}
     (( nodes < 1 )) && nodes=1

@@ -54,6 +54,10 @@
     - name: Scratch purge
       ansible.builtin.import_tasks: purge.yml
 
+    - name: Disk quotas
+      ansible.builtin.import_tasks: quota.yml
+      when: pihpc_quota_enabled | bool
+
     - name: NFS server running
       ansible.builtin.systemd:
         name: nfs-server

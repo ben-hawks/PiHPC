@@ -1,6 +1,6 @@
 # Parallel I/O example. Needs the MPI flavour of HDF5 (Debian: libhdf5-mpi-dev),
-# found through pkg-config. The openmpi/mpich modules set HDF5_PC to the matching
-# flavour (hdf5-openmpi / hdf5-mpich); the default follows Debian's default MPI.
+# found through pkg-config. The hdf5 module sets HDF5_PC to the flavour of the MPI it
+# loads (hdf5-openmpi / hdf5-mpich); the default follows Debian's default MPI.
 # Build without HDF5:  make NOHDF5=1
 MPICC  ?= mpicc
 CFLAGS ?= -O2 -Wall

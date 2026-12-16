@@ -1,6 +1,7 @@
 """Public status page, login, and 'My account' self-service views."""
 
 import base64
+import datetime
 import os
 import re
 import shutil
@@ -68,6 +69,12 @@ def complete_login(user, mfa):
     session["user"] = user
     session["auth_time"] = int(time.time())
     session["mfa"] = bool(mfa)
+    try:
+        info = current_app.directory.get_user(user) or {}
+    except Exception as exc:
+        current_app.logger.warning("must-change check for %s failed: %s", user, exc)
+        info = {}
+    session["must_change"] = bool(info.get("must_change"))
     current_app.limiter.success(user)
     current_app.logger.info("login ok user=%s ip=%s mfa=%s", user, client_ip(), mfa)
     return redirect(safe_next(nxt))
@@ -150,6 +157,12 @@ def register(app):
             app.logger.warning("login failed user=%s ip=%s", user, ip)
             flash("Invalid username or password.", "error")
             return render_template("login.html", username=user), 401
+        # An LDAP bind ignores shadowExpire; the login nodes (sssd) do not, nor do we.
+        info = app.directory.get_user(user) or {}
+        if info.get("expires") and info["expires"] < datetime.date.today().isoformat():
+            app.logger.warning("login refused (expired) user=%s ip=%s", user, ip)
+            flash("This account ended on %s." % info["expires"], "error")
+            return render_template("login.html", username=user), 403
         if mfa_enrolled(user):
             nxt = session.get("next")
             session.clear()
@@ -220,7 +233,8 @@ def register(app):
         extra = _user_cache.get("acct:" + user, lambda: account_data(user))
         jobs = [j for j in app.collector.snapshot()["jobs"] if j["user"] == user]
         return render_template("account.html", info=info, groups=groups, jobs=jobs,
-                               mfa=mfa_enrolled(user), session_mfa=session.get("mfa"), **extra)
+                               mfa=mfa_enrolled(user), session_mfa=session.get("mfa"),
+                               must_change=session.get("must_change"), **extra)
 
     @app.route("/account/job", methods=["POST"])
     @login_required
@@ -244,7 +258,9 @@ def register(app):
         elif not old or not new:
             flash("Enter your current and new password.", "error")
         else:
-            helper_call("user-passwd", "Password changed.", user=g.user, password=new, old_password=old)
+            if helper_call("user-passwd", "Password changed.", user=g.user, password=new,
+                           old_password=old):
+                session.pop("must_change", None)
         return redirect(url_for("account") + "#password")
 
     @app.route("/account/default-project", methods=["POST"])

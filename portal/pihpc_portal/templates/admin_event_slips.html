@@ -1,0 +1,22 @@
+{% extends "admin_base.html" %}
+{% block title %}Account slips{% endblock %}
+{% block content %}
+<div class="page-head noprint">
+  <div><h1>Account slips</h1><div class="muted">{{ res.accounts|length }} accounts{% if res.project %} in {{ res.project }}{% endif %}, working through {{ res.expires }}. Print this page now (Ctrl+P / ⌘P): the passwords are not stored anywhere and are shown only once.</div></div>
+</div>
+<div class="slips">
+{% for a in res.accounts %}
+  <div class="slip">
+    <div class="slip-head">{{ cluster_name|upper }} account</div>
+    <dl>
+      <dt>Username</dt><dd class="mono">{{ a.user }}</dd>
+      <dt>Password</dt><dd class="mono">{{ a.password }}</dd>
+      <dt>Portal</dt><dd class="mono">https://portal/{% if net.portal %} · https://{{ net.portal }}/{% endif %}</dd>
+      <dt>SSH</dt><dd class="mono">ssh {{ a.user }}@login{% if net.login %} · {{ net.login[0] }}{% endif %}</dd>
+      <dt>Works through</dt><dd>{{ res.expires }}</dd>
+    </dl>
+    <p class="small">Sign in to the portal first: set your own password and enroll MFA. Files are deleted after the event; copy anything you want to keep.</p>
+  </div>
+{% endfor %}
+</div>
+{% endblock %}

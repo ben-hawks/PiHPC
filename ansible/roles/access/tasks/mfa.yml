@@ -10,6 +10,12 @@
     access_time: preserve
     modification_time: preserve
 
+- name: Must-change password check for the PAM account phase
+  ansible.builtin.template:
+    src: pihpc-pwcheck.j2
+    dest: /usr/local/sbin/pihpc-pwcheck
+    mode: "0755"
+
 - name: sshd PAM stack with TOTP
   ansible.builtin.template:
     src: pam-sshd-login.j2

@@ -1,0 +1,31 @@
+#!/bin/bash
+# Managed by Ansible (PiHPC): your projects (Slurm accounts), like NERSC's Iris page.
+# Usage: pihpc-projects [user]
+set -u
+user=${1:-$USER}
+default=$(sacctmgr -n -P show user "$user" format=DefaultAccount 2>/dev/null | head -1)
+mapfile -t rows < <(sacctmgr -n -P show assoc user="$user" format=account,qos,defaultqos 2>/dev/null | sort -u)
+if [[ -z ${rows[0]:-} ]]; then
+    echo "$user is in no project, so cannot submit jobs. Ask the staff to add you to one."
+    exit 1
+fi
+
+declare -A descr usage fairshare
+while IFS='|' read -r a d; do descr[$a]=$d; done < <(sacctmgr -n -P show account format=account,descr 2>/dev/null)
+while IFS='|' read -r a u raw fs; do
+    [[ $u == "$user" ]] || continue
+    usage[$a]=$raw fairshare[$a]=$fs
+done < <(sshare -n -P -U -u "$user" -o Account,User,RawUsage,FairShare 2>/dev/null)
+
+printf '%-10s %-34s %-12s %9s %9s\n' "Project" "Description" "Default QOS" "CPU-hours" "Fairshare"
+for r in "${rows[@]}"; do
+    IFS='|' read -r a _ dq <<< "$r"
+    mark=" "; [[ $a == "$default" ]] && mark="*"
+    hours=$(awk -v s="${usage[$a]:-0}" 'BEGIN { printf "%.1f", s / 3600 }')
+    printf '%-10s %-34.34s %-12s %9s %9s\n' "$a$mark" "${descr[$a]:-}" "${dq:-normal}" "$hours" "${fairshare[$a]:--}"
+done
+echo
+echo "* default project: jobs without -A are charged to ${default:-?}."
+echo "To charge another project, submit with -A PROJECT. The staff can change your default."
+echo "QOS you may use: ${rows[0]#*|}" | sed 's/|.*//'
+echo "Shared files for a project live in {{ pihpc_path_cfs }}/PROJECT (\$CFS)."

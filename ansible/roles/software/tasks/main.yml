@@ -50,6 +50,9 @@
     - name: MPI modules
       ansible.builtin.import_tasks: mpi_modules.yml
 
+    - name: Application modules (example catalogue)
+      ansible.builtin.import_tasks: app_modules.yml
+
     - name: Demo applications
       ansible.builtin.include_tasks: demo_app.yml
       loop: "{{ pihpc_demo_apps }}"

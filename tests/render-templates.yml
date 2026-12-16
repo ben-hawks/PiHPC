@@ -26,6 +26,8 @@
     pihpc_app_lc: sph
     pihpc_app_version: v2.0
     pihpc_mpi_version: "4.1.4"
+    pihpc_module_version: "1.0"
+    pihpc_pkg_versions: {python3-numpy: "1.24.2", python3-mpi4py: "3.1.4", bwa: "0.7.17", samtools: "1.16.1", bcftools: "1.16"}
   tasks:
     - name: Find templates
       ansible.builtin.find:

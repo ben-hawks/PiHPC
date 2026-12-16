@@ -7,6 +7,7 @@
   in cluster.json. All writes go through pihpc-admin, never through here.
 """
 
+import datetime
 import os
 import re
 import ssl
@@ -19,7 +20,8 @@ from ldap3.utils.conv import escape_filter_chars
 USER_RE = re.compile(r"^[a-z][a-z0-9_-]{1,31}$")
 
 USER_ATTRS = ["uid", "cn", "uidNumber", "gidNumber", "homeDirectory", "loginShell",
-              "shadowExpire", "mail", "departmentNumber", "shadowLastChange"]
+              "shadowExpire", "mail", "departmentNumber", "shadowLastChange", "description"]
+EXPIRY_STASH = "pihpc-expiry:"   # pihpc-admin keeps a locked account's expiry day here
 GROUP_ATTRS = ["cn", "gidNumber", "memberUid", "description"]
 
 
@@ -120,7 +122,21 @@ class Directory:
             conn.unbind()
 
     @staticmethod
-    def _user(e):
+    def _expires(e, expire):
+        """Last day the account works (ISO date), or ''. shadowExpire is the day after."""
+        day = None
+        if expire not in ("", "1"):
+            day = int(expire)
+        else:
+            for d in e.get("description", []) or []:
+                if str(d).startswith(EXPIRY_STASH):
+                    day = int(str(d)[len(EXPIRY_STASH):])
+        if not day:
+            return ""
+        return (datetime.date(1970, 1, 1) + datetime.timedelta(days=day - 1)).isoformat()
+
+    @classmethod
+    def _user(cls, e):
         expire = str(_first(e, "shadowExpire", ""))
         return {
             "uid": _first(e, "uid"),
@@ -132,6 +148,8 @@ class Directory:
             "mail": _first(e, "mail"),
             "default_project": _first(e, "departmentNumber"),
             "locked": expire == "1",
+            "must_change": str(_first(e, "shadowLastChange", "")) == "0",
+            "expires": cls._expires(e, expire),
         }
 
     @staticmethod
