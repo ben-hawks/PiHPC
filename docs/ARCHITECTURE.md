@@ -1,12 +1,14 @@
-# Tiny Titan cluster architecture
+# PiHPC cluster architecture
 
-Tiny Titan is a Raspberry Pi cluster for teaching. People should be able to log in, submit jobs,
+PiHPC is a Raspberry Pi cluster for teaching, built on ORNL's Tiny Titan. People should be able to log in, submit jobs,
 explore, and break things, in an environment that works like a production HPC centre. The design
 follows **NERSC Perlmutter**, scaled down to Pis. Where we cut a corner (NFS instead of Lustre,
 for example), we keep the user-facing interface the same.
 
-Target hardware and OS: Raspberry Pi 3B+ or newer. Every node runs the same Raspberry Pi OS release
-(Bookworm or Trixie) and the same architecture (all 64-bit or all 32-bit). The cluster must work on a
+Target hardware and OS: a Raspberry Pi 4 (8 GB, with a USB SSD) as the head node and Raspberry Pi 3B
+or newer for login and compute nodes. Every node runs the same Raspberry Pi OS release (Bookworm or
+Trixie) and the same architecture, 64-bit by default. Internal names (`tt_*` variables,
+`/etc/tinytitan`, `tt-admin`) still carry the Tiny Titan prefix until the planned rename. The cluster must work on a
 **totally isolated network**, with no internet access after a one-time staging step.
 
 ## 1. Node roles
@@ -18,14 +20,21 @@ Target hardware and OS: Raspberry Pi 3B+ or newer. Every node runs the same Rasp
 | `vis`     | (vis / workflow nodes)  | slurmd in the `vis` partition; owns the display; runs the demo render rank |
 | `compute` | `nid00xxxx`             | slurmd in the `cpu` partition; SSH only through `pam_slurm_adopt` |
 
-Roles are Ansible inventory groups and can overlap. Default 9-Pi layout:
+Roles are Ansible inventory groups and can overlap. The default inventory is the 30-Pi travel build
+([PACKING.md](PACKING.md)):
 
-| Host       | Roles              | Cluster IP    |
-|------------|--------------------|---------------|
-| `login01`  | head, login, vis   | 10.10.0.1     |
-| `nid0001`  | compute            | 10.10.0.101   |
-| …          | compute            | …             |
-| `nid0008`  | compute            | 10.10.0.108   |
+| Host       | Board        | Roles        | Cluster IP    |
+|------------|--------------|--------------|---------------|
+| `head01`   | Pi 4, 8 GB   | head         | 10.10.0.1     |
+| `login01`  | Pi 3B        | login, vis   | 10.10.0.2     |
+| `nid0001`  | Pi 3B        | compute      | 10.10.0.101   |
+| …          |              | compute      | …             |
+| `nid0028`  | Pi 3B        | compute      | 10.10.0.128   |
+
+`inventory/small.yml` is a 9-Pi layout, where `login01` is head, login and vis and `nid0001`–`nid0008`
+are compute. When the head and the login node are separate hosts, the head pushes the pam_oath
+secrets file (`users.oath`) to each login node whenever `tt-admin` changes it. The push uses SSH
+with a key that can only run a forced command that replaces that one file.
 
 `/etc/hosts` gives service aliases, so configuration names services rather than machines:
 `slurmctl`, `slurmdb`, `ldap`, `nfs`, `ntp`, `portal`, `repo`. Each resolves to the head node.
@@ -125,11 +134,20 @@ Raspberry Pi Imager, so freshly flashed nodes come up at their final address bef
   projects (create, add/remove members, Slurm account), jobs (cancel, hold, release, requeue,
   change QOS), and nodes (drain/resume with reason). Every admin action is written to the audit log.
 * The app runs as user `ttportal`. Its only privilege is `sudo /usr/local/sbin/tt-admin <subcommand>`.
+* It is built (`portal/ttportal`, Flask on waitress) and installed by the `portal` role. That role
+  sets up the service user, the sudo rule, a hardened systemd unit, the nginx TLS site (which also
+  serves `/ca.crt`), audit log rotation, and the `users.oath` push to login nodes.
+  [`portal/DEPLOY.md`](../portal/DEPLOY.md) has the details.
+* Node metrics come from `prometheus-node-exporter` on every node. A 30-second timer also writes
+  `vcgencmd get_throttled` to the textfile collector (`tinytitan_throttled`), so the status page
+  shows under-voltage and thermal throttling.
 
 ### `tt-admin` contract (root helper, JSON in and out)
 
-`tt-admin <subcommand> [--json-args '<json>']` prints one JSON object to stdout and exits 0 on
-success or non-zero with `{"error": "..."}`. It reads `/etc/tinytitan/cluster.json` and the LDAP
+`tt-admin <subcommand> --caller <user> --json-args -` reads its arguments as JSON on stdin, so
+passwords never appear in `ps`. It prints one JSON object to stdout. Exit codes: 0 success, 1 failed,
+2 invalid arguments, 3 denied. On failure it prints `{"error": "..."}`. Every change and every
+refusal is appended to `/var/log/tinytitan/audit.log` and sent to syslog. It reads `/etc/tinytitan/cluster.json` and the LDAP
 admin secret `/etc/tinytitan/ldap-admin.secret` (root 0600).
 
 Subcommands: `user-add`, `user-mod`, `user-del`, `user-passwd`, `group-add`, `group-del`,
@@ -142,7 +160,8 @@ Subcommands: `user-add`, `user-mod`, `user-del`, `user-passwd`, `group-add`, `gr
 {
   "cluster_name": "tinytitan",
   "domain": "tinytitan.local",
-  "nodes": [{"name": "login01", "ip": "10.10.0.1", "roles": ["head","login","vis"]},
+  "nodes": [{"name": "head01", "ip": "10.10.0.1", "roles": ["head"]},
+            {"name": "login01", "ip": "10.10.0.2", "roles": ["login","vis"]},
             {"name": "nid0001", "ip": "10.10.0.101", "roles": ["compute"]}],
   "ldap": {"uri": "ldap://ldap", "base_dn": "dc=tinytitan,dc=local",
            "admin_dn": "cn=admin,dc=tinytitan,dc=local",
@@ -176,6 +195,7 @@ leaves the console login. Pressing the gamepad Guide/Back button on the idle con
 
 ## 10. Repositories
 
-* `TinySetup`: Ansible (`ansible/`), portal (`portal/`), cluster tools (`tools/`), docs.
+* `PiHPC` (this repository, formerly TinySetup): Ansible (`ansible/`), portal (`portal/`),
+  cluster tools (`tools/`), example jobs (`examples/`), printed parts (`hardware/3d/`), docs.
 * `SPH`, `PiBrot`: the demo applications, built with `make PLATFORM=kms` and installed under
   `/global/common/software/<app>/<version>` with Lmod modulefiles.
