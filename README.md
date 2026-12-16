@@ -20,9 +20,12 @@ plays them on the display node. See [CREDITS.md](CREDITS.md).
 
 | Where | What |
 |---|---|
+| [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md) | for attendees: connect over wired Ethernet, get an account, log in, run your first jobs |
+| [`docs/QUICKSTART-CARD.md`](docs/QUICKSTART-CARD.md) | one-page table-top card: connect, log in, first job |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | node roles, networking, security layers, Slurm policy, portal, offline operation |
 | [`docs/PACKING.md`](docs/PACKING.md) | the travel build: what goes in each Pelican case, wiring, power-on order, printable case cards |
 | [`hardware/3d/`](hardware/3d/) | 3D-printed parts (stack bases, switch clamps, SD box, optional blade racks) |
+| [`hardware/plate/`](hardware/plate/) | laser-cut mounting plate for the compute cases: DXF, STEP, drawing, ordering from SendCutSend or JLCCNC |
 | [`examples/`](examples/) | 14 example jobs across domains (MPI, HPL, CFD, MD, DFT, genomics, ML, I/O) |
 | [`portal/`](portal/) | the web portal: status dashboard, My account, admin panel; [`portal/DEPLOY.md`](portal/DEPLOY.md) |
 | [`tools/`](tools/) | `pihpc-admin` (the portal's root helper), `sshproxy.sh`, `check-packages.py` |

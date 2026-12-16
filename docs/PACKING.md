@@ -48,8 +48,9 @@ These are the sizes everything is laid out from. All are manufacturer specs, che
 | Raspberry Pi 3B / 4B | 85 x 56 mm, same M2.5 holes (58 x 49 mm); tallest part (USB) 16 mm | |
 
 **Height in a compute case:**
-- From the floor of the base: 1 in of bottom foam, 1/4 in of mounting plate, 0.16 in of printed
-  stack base, then 4.72 in of stack. That totals 6.13 in.
+- From the floor of the base: 1 in of bottom foam, up to 1/4 in of mounting plate, 0.16 in of
+  printed stack base, then 4.72 in of stack. That totals 6.13 in at most; the laser-cut aluminium
+  plate (2.3–2.5 mm) gives another 0.15 in of headroom.
 - This leaves **1.25 in under the 7.38 in base rim**, so the lid closes on air and presses on nothing.
 - The Pis lie flat in the stacks, so their Ethernet and power plugs go in sideways and add no
   height.
@@ -161,6 +162,14 @@ The node gets a new host certificate and rejoins Slurm.
 
 The chargers and the power strip are held with hook-and-loop. Print in PETG or ASA, not PLA: a
 case in a hot car or cargo hold can pass 55 °C, where PLA creeps.
+
+## Mounting plate
+
+Each compute case has one mounting plate on its bottom foam; the stack bases and the switch
+clamps bolt to it. [`../hardware/plate/`](../hardware/plate/) has a laser-cut version: a DXF and
+STEP files ready for SendCutSend or JLCCNC, an A3 drawing with every hole position, and ordering
+notes. Its layout is the one in the case diagrams above. You can also cut the plate by hand from
+1/4 in ABS, using the printed drawing's coordinates.
 
 [`../hardware/3d/`](../hardware/3d/) has the OpenSCAD source, STL files and print settings. It
 also has an optional printed blade rack, which replaces the acrylic stacks with slide-out sleds.

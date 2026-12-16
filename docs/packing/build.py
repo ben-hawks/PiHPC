@@ -14,6 +14,8 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "..", "hardware", "plate"))
+import plate as PLATE  # noqa: E402  (part positions are shared with the laser-cut plate)
 S = 30  # pixels per inch in the SVGs
 
 COL = {
@@ -155,7 +157,11 @@ CASES = {
 
 
 STACK_W, STACK_D, STACK_H = 2.83, 3.94, 4.72   # GeeekPi 4-layer stack: 72 x 100 x 120 mm (vendor spec)
-STACK_PITCH = 3.93                               # stack + room for the micro-USB/HDMI plugs beside it
+STACK_PITCH = PLATE.STACK_PITCH                  # stack + room for the micro-USB/HDMI plugs beside it
+STACK_X0 = PLATE.STACK_X0
+STACK_Y0 = PLATE.STACK_CY_IN - STACK_D / 2       # stack centred on its printed base
+BASE_W_IN = PLATE.BASE_W / 25.4                  # printed stack base with its bolt flanges
+BASE_L_IN = (PLATE.BASE_L + 2 * PLATE.BASE_FLANGE) / 25.4
 
 
 def compute_case(letter, variant="stacks"):
@@ -167,15 +173,16 @@ def compute_case(letter, variant="stacks"):
     s.badge(20.8, 0.32, 1)   # the dashed outline is the mounting plate
     if variant == "stacks":
         for i, nodes in enumerate(c["racks"]):
-            x = 0.6 + i * STACK_PITCH
+            x = STACK_X0 + i * STACK_PITCH
             # printed stack base (130.8 x 78.8 mm with its bolt flanges), drawn under the stack
-            s.rect(x - 0.14, 0.4, 3.10, 5.15, "cable", None, dash=True)
-            s.rect(x, 0.95, STACK_W, STACK_D, "compute", f"Stack {i+1}",
+            s.rect(x + STACK_W / 2 - BASE_W_IN / 2, PLATE.STACK_CY_IN - BASE_L_IN / 2, BASE_W_IN, BASE_L_IN,
+                   "cable", None, dash=True)
+            s.rect(x, STACK_Y0, STACK_W, STACK_D, "compute", f"Stack {i+1}",
                    [f"4 {nodes[3]}", f"3 {nodes[2]}", f"2 {nodes[1]}", f"1 {nodes[0]}"],
                    num=2 if i == 0 else None)
-        s.text(0.6 + 2 * STACK_PITCH, 6.0, "Ethernet faces the switch · "
+        s.text(STACK_X0 + 2 * STACK_PITCH, 6.22, "Ethernet faces the switch · "
                "power and HDMI plugs go in the gaps between stacks", size=10, color="#374151")
-        s.text(0.6 + 2 * STACK_PITCH, 6.38, "layer 1 = bottom of the stack · "
+        s.text(STACK_X0 + 2 * STACK_PITCH, 6.6, "layer 1 = bottom of the stack · "
                "dashed outline = printed stack base", size=10, color="#6b7280")
         s.rect(16.6, 0.5, 4.0, 5.1, "keepclear", "Keep clear", ["airflow and", "finger room"], dash=True)
     else:
@@ -188,14 +195,14 @@ def compute_case(letter, variant="stacks"):
                    [" · ".join(nodes[:2]), " · ".join(nodes[2:])], num=2 if i == 0 else None)
         s.text(0.6 + 2 * RACK_L, y0 + RACK_D + 0.42, "power and HDMI plugs face the front · "
                "Ethernet leaves the top with 90° plugs", size=10, color="#374151")
-    s.rect(0.6, 7.95, SW_L, SW_D, "network", "Cabinet switch", ["SG2218 (or TL-SG2218), 440 x 180 x 44 mm",
+    s.rect(PLATE.SW_X_IN, PLATE.SW_Y_IN, SW_L, SW_D, "network", "Cabinet switch", ["SG2218 (or TL-SG2218), 440 x 180 x 44 mm",
            f"ports 1-15: nodes in {'stack' if variant == 'stacks' else 'rack'} order",
            f"16: uplink to {c['uplink']}", "4 printed corner clamps"], num=3)
-    for i in range(3):
-        s.rect(21.0, 0.5 + i * 3.05, CHG_L, CHG_D, "power", f"Charger {i+1}",
+    for i, chg in enumerate(PLATE.CHG):
+        s.rect(*chg, "power", f"Charger {i+1}",
                ["Anker 60 W", ["S1 + S2 low", "S2 high + S3", "S4"][i]], num=4 if i == 0 else None)
-    s.rect(26.9, 0.5, 2.2, 11.6, "power", "Strip", ["6 outlet", "", "3 chargers", "+ switch", "", "2 free"], num=5)
-    s.rect(18.4, 9.9, 8.2, 5.2, "cable", "Cable well", ["strip's mains cord, coiled",
+    s.rect(*PLATE.STRIP, "power", "Strip", ["6 outlet", "", "3 chargers", "+ switch", "", "2 free"], num=5)
+    s.rect(*PLATE.CABLE_WELL, "cable", "Cable well", ["strip's mains cord, coiled",
            "3 m Cat6 uplink", "2 spare patch + 2 micro-USB"], num=6)
     s.legend(0, CH + 2.0, ["compute", "network", "power", "cable"])
     return s
@@ -217,7 +224,7 @@ def compute_elevation():
     s.rect(0.3, floor - 1.25, w - 0.6, 0.25, "cable", None)
     top = floor - 1.25
     for i in range(4):
-        x = 0.6 + i * STACK_PITCH
+        x = STACK_X0 + i * STACK_PITCH
         s.rect(x, top - STACK_H - 0.16, STACK_W, STACK_H, "compute", f"Stack {i+1}", ["4 layers", "4.72 in"])
         s.rect(x - 0.12, top - 0.16, STACK_W + 0.24, 0.16, "cable", None)
     s.text(16.0, top - STACK_H - 0.4, "printed stack base under each stack, strap over the top",
@@ -227,7 +234,7 @@ def compute_elevation():
     gap = BASE - 1.25 - 0.16 - STACK_H
     s.text(w - 0.4, LID + 0.45, f"{gap:.2f} in spare under the base rim", size=11, anchor="end",
            color="#b42318", weight="bold")
-    s.text(0, h + 0.65, "Mounting plate: 1/4 in ABS or 1/8 in aluminium on 1 in of bottom foam. "
+    s.text(0, h + 0.65, "Mounting plate: laser-cut 2.3-2.5 mm aluminium (hardware/plate) or 1/4 in ABS, on 1 in of foam. "
            "The switch (1.73 in) sits in front of the stacks and is not in this section.",
            size=11, anchor="start", color="#374151")
     s.text(0, h + 1.05, "Stack 72 x 100 x 120 mm (vendor spec); case depths from Pelican. "

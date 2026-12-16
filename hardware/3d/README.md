@@ -18,7 +18,7 @@ for p in stackbase clamp sdbox blade rack4; do openscad -D "part=\"$p\"" --expor
 | Corner clamp | `clamp.stl` | 36 x 36 x 48 | 8 (4 per cabinet switch) | 2 M4 bolts each |
 | SD card box | `sdbox.stl` | 66 x 20 x 14 | 1 | none |
 
-- **Stack base:** the pocket fits the stack's 100 x 72 mm bottom plate, using the vendor's figure, with 0.8 mm of clearance. Measure your plate first; if it differs, change `STACK_L` and `STACK_W`.
+- **Stack base:** the pocket fits the stack's 100 x 72 mm bottom plate, using the vendor's figure, with 0.8 mm of clearance. Measure your plate first; if it differs, change `STACK_L` and `STACK_W`. Its four M4 holes sit 16 mm apart across the base and 115.8 mm apart along it, centred in the flanges; the laser-cut mounting plate ([`../plate/`](../plate/)) uses the same pattern, so change both together.
 - **Corner clamp:** `BOX_H` is 44.5 mm, for the SG2218 / TL-SG2218 (44 mm tall). To hold a different box, set `BOX_H` to its measured height plus 0.5 mm.
 
 ## Optional: blade racks instead of stacks

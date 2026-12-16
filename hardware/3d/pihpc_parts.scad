@@ -156,8 +156,10 @@ module stackbase() {
         translate([t + 12, t + 10, -1]) rounded_cube_xy([STACK_L + FIT - 24, STACK_W + FIT - 20, t + 2], 4);
         // strap slots through the long walls, 27 x 4 mm
         for (y = [-1, W - t - 1]) translate([L / 2 - 13.5, y, t]) cube([27, t + 2, 4]);
-        // M4 bolt holes
-        for (x = [-fl / 2, L + fl / 2 - 3 + 1.5], dy = [-8, 8]) translate([x, W / 2 + dy, -1]) cylinder(d = 4.5, h = t + 2);
+        // M4 bolt holes, centred in the flanges: 16 mm apart across the base, L + 9
+        // (115.8 mm) apart along it. The laser-cut mounting plate (hardware/plate) uses
+        // the same pattern, so change both together.
+        for (x = [-(fl - 3) / 2, L + (fl - 3) / 2], dy = [-8, 8]) translate([x, W / 2 + dy, -1]) cylinder(d = 4.5, h = t + 2);
     }
 }
 
