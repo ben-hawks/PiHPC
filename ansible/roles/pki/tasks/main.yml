@@ -1,35 +1,35 @@
 ---
 - name: Cluster configuration directory
   ansible.builtin.file:
-    path: /etc/tinytitan
+    path: /etc/pihpc
     state: directory
     mode: "0755"
 
 # Cluster trust anchors, all generated and kept on the head node:
-#   /etc/tinytitan/pki   internal X.509 CA + head service certificate (LDAP, portal)
-#   /etc/tinytitan/ssh   SSH host CA (signs every node's host key) and
+#   /etc/pihpc/pki   internal X.509 CA + head service certificate (LDAP, portal)
+#   /etc/pihpc/ssh   SSH host CA (signs every node's host key) and
 #                        SSH user CA (signs sshproxy certificates)
 - name: Generate trust anchors on the head
-  when: inventory_hostname == tt_head
+  when: inventory_hostname == pihpc_head
   block:
     - name: Private PKI directories
       ansible.builtin.file:
         path: "{{ item }}"
         state: directory
         mode: "0700"
-      loop: [/etc/tinytitan/pki, /etc/tinytitan/ssh, /etc/tinytitan/ssh/hosts]
+      loop: [/etc/pihpc/pki, /etc/pihpc/ssh, /etc/pihpc/ssh/hosts]
 
     - name: Internal root CA
       ansible.builtin.command:
         cmd: >-
           openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes
-          -days 3650 -subj "/O={{ tt_cluster_name }}/CN={{ tt_cluster_name | title }} Root CA"
-          -keyout /etc/tinytitan/pki/ca.key -out /etc/tinytitan/pki/ca.crt
-        creates: /etc/tinytitan/pki/ca.crt
+          -days 3650 -subj "/O={{ pihpc_cluster_name }}/CN={{ pihpc_cluster_name | title }} Root CA"
+          -keyout /etc/pihpc/pki/ca.key -out /etc/pihpc/pki/ca.crt
+        creates: /etc/pihpc/pki/ca.crt
 
     - name: Head service certificate request config
       ansible.builtin.copy:
-        dest: /etc/tinytitan/pki/head.cnf
+        dest: /etc/pihpc/pki/head.cnf
         mode: "0600"
         content: |
           [req]
@@ -37,63 +37,63 @@
           prompt = no
           req_extensions = ext
           [dn]
-          O = {{ tt_cluster_name }}
-          CN = {{ tt_head }}.{{ tt_domain }}
+          O = {{ pihpc_cluster_name }}
+          CN = {{ pihpc_head }}.{{ pihpc_domain }}
           [ext]
           subjectAltName = @san
           extendedKeyUsage = serverAuth
           [san]
-          DNS.1 = {{ tt_head }}
-          DNS.2 = {{ tt_head }}.{{ tt_domain }}
-          {% for alias in tt_service_aliases %}
+          DNS.1 = {{ pihpc_head }}
+          DNS.2 = {{ pihpc_head }}.{{ pihpc_domain }}
+          {% for alias in pihpc_service_aliases %}
           DNS.{{ loop.index * 2 + 1 }} = {{ alias }}
-          DNS.{{ loop.index * 2 + 2 }} = {{ alias }}.{{ tt_domain }}
+          DNS.{{ loop.index * 2 + 2 }} = {{ alias }}.{{ pihpc_domain }}
           {% endfor %}
-          IP.1 = {{ tt_head_ip }}
+          IP.1 = {{ pihpc_head_ip }}
 
     - name: Head service key and certificate
       ansible.builtin.shell:
         cmd: |
           set -e
-          cd /etc/tinytitan/pki
+          cd /etc/pihpc/pki
           openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
             -config head.cnf -keyout head.key -out head.csr
           openssl x509 -req -in head.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
             -days 825 -extfile head.cnf -extensions ext -out head.crt
-        creates: /etc/tinytitan/pki/head.crt
+        creates: /etc/pihpc/pki/head.crt
 
     - name: SSH host and user CAs
       ansible.builtin.command:
-        cmd: ssh-keygen -q -t ed25519 -N "" -C "{{ tt_cluster_name }} {{ item }}" -f /etc/tinytitan/ssh/{{ item }}
-        creates: /etc/tinytitan/ssh/{{ item }}
+        cmd: ssh-keygen -q -t ed25519 -N "" -C "{{ pihpc_cluster_name }} {{ item }}" -f /etc/pihpc/ssh/{{ item }}
+        creates: /etc/pihpc/ssh/{{ item }}
       loop: [host_ca, user_ca]
 
     - name: Read public trust anchors
       ansible.builtin.slurp:
         src: "{{ item }}"
       loop:
-        - /etc/tinytitan/pki/ca.crt
-        - /etc/tinytitan/ssh/host_ca.pub
-        - /etc/tinytitan/ssh/user_ca.pub
-      register: tt_anchors
+        - /etc/pihpc/pki/ca.crt
+        - /etc/pihpc/ssh/host_ca.pub
+        - /etc/pihpc/ssh/user_ca.pub
+      register: pihpc_anchors
 
 - name: Publish trust anchors to every node
   ansible.builtin.set_fact:
-    tt_ca_crt: "{{ hostvars[tt_head].tt_anchors.results[0].content | b64decode }}"
-    tt_ssh_host_ca: "{{ hostvars[tt_head].tt_anchors.results[1].content | b64decode | trim }}"
-    tt_ssh_user_ca: "{{ hostvars[tt_head].tt_anchors.results[2].content | b64decode | trim }}"
+    pihpc_ca_crt: "{{ hostvars[pihpc_head].pihpc_anchors.results[0].content | b64decode }}"
+    pihpc_ssh_host_ca: "{{ hostvars[pihpc_head].pihpc_anchors.results[1].content | b64decode | trim }}"
+    pihpc_ssh_user_ca: "{{ hostvars[pihpc_head].pihpc_anchors.results[2].content | b64decode | trim }}"
 
 - name: Cluster CA in the system trust store
   ansible.builtin.copy:
-    dest: /usr/local/share/ca-certificates/tinytitan.crt
-    content: "{{ tt_ca_crt }}"
+    dest: /usr/local/share/ca-certificates/pihpc.crt
+    content: "{{ pihpc_ca_crt }}"
     mode: "0644"
   notify: Update CA certificates
 
 - name: Cluster CA for services
   ansible.builtin.copy:
-    dest: /etc/tinytitan/ca.crt
-    content: "{{ tt_ca_crt }}"
+    dest: /etc/pihpc/ca.crt
+    content: "{{ pihpc_ca_crt }}"
     mode: "0644"
 
 - name: Trust host certificates signed by the cluster host CA (no TOFU prompts)
@@ -101,61 +101,63 @@
     dest: /etc/ssh/ssh_known_hosts
     mode: "0644"
     content: |
-      # Managed by Ansible (Tiny Titan)
-      @cert-authority *.{{ tt_domain }},{{ groups['all'] | join(',') }},{{ groups['all'] | map('extract', hostvars, 'tt_ip') | join(',') }} {{ tt_ssh_host_ca }}
+      # Managed by Ansible (PiHPC)
+      @cert-authority *.{{ pihpc_domain }},{{ groups['all'] | join(',') }},{{ known_host_ips }} {{ pihpc_ssh_host_ca }}
+  vars:
+    known_host_ips: "{{ groups['all'] | map('extract', hostvars, 'pihpc_ip') | join(',') }}"
 
 - name: User CA public key (sshd TrustedUserCAKeys)
   ansible.builtin.copy:
-    dest: /etc/ssh/tinytitan_user_ca.pub
-    content: "{{ tt_ssh_user_ca }}\n"
+    dest: /etc/ssh/pihpc_user_ca.pub
+    content: "{{ pihpc_ssh_user_ca }}\n"
     mode: "0644"
 
 # --- sign this node's host key with the host CA --------------------------
 - name: Host certificate present?
   ansible.builtin.stat:
     path: /etc/ssh/ssh_host_ed25519_key-cert.pub
-  register: tt_host_cert
+  register: pihpc_host_cert
 
 - name: Sign host key
-  when: not tt_host_cert.stat.exists
+  when: not pihpc_host_cert.stat.exists
   block:
     - name: Read host public key
       ansible.builtin.slurp:
         src: /etc/ssh/ssh_host_ed25519_key.pub
-      register: tt_host_pub
+      register: pihpc_host_pub
 
     - name: Stage host public key on the head
       ansible.builtin.copy:
-        dest: "/etc/tinytitan/ssh/hosts/{{ inventory_hostname }}.pub"
-        content: "{{ tt_host_pub.content | b64decode }}"
+        dest: "/etc/pihpc/ssh/hosts/{{ inventory_hostname }}.pub"
+        content: "{{ pihpc_host_pub.content | b64decode }}"
         mode: "0644"
-      delegate_to: "{{ tt_head }}"
+      delegate_to: "{{ pihpc_head }}"
 
     - name: Sign it
       ansible.builtin.command:
         cmd: >-
-          ssh-keygen -q -s /etc/tinytitan/ssh/host_ca -h
+          ssh-keygen -q -s /etc/pihpc/ssh/host_ca -h
           -I {{ inventory_hostname }}
-          -n {{ tt_host_principals | join(',') }}
+          -n {{ pihpc_host_principals | join(',') }}
           -V -5m:+520w
-          /etc/tinytitan/ssh/hosts/{{ inventory_hostname }}.pub
+          /etc/pihpc/ssh/hosts/{{ inventory_hostname }}.pub
       vars:
-        tt_host_principals: >-
-          {{ [inventory_hostname, inventory_hostname ~ '.' ~ tt_domain, tt_ip]
-             + (tt_service_aliases if inventory_hostname == tt_head else []) }}
+        pihpc_host_principals: >-
+          {{ [inventory_hostname, inventory_hostname ~ '.' ~ pihpc_domain, pihpc_ip]
+             + (pihpc_service_aliases if inventory_hostname == pihpc_head else []) }}
       # always re-sign: a re-imaged node has a new host key
       changed_when: true
-      delegate_to: "{{ tt_head }}"
+      delegate_to: "{{ pihpc_head }}"
 
     - name: Fetch the certificate
       ansible.builtin.slurp:
-        src: "/etc/tinytitan/ssh/hosts/{{ inventory_hostname }}-cert.pub"
-      register: tt_host_cert_content
-      delegate_to: "{{ tt_head }}"
+        src: "/etc/pihpc/ssh/hosts/{{ inventory_hostname }}-cert.pub"
+      register: pihpc_host_cert_content
+      delegate_to: "{{ pihpc_head }}"
 
     - name: Install host certificate
       ansible.builtin.copy:
         dest: /etc/ssh/ssh_host_ed25519_key-cert.pub
-        content: "{{ tt_host_cert_content.content | b64decode }}"
+        content: "{{ pihpc_host_cert_content.content | b64decode }}"
         mode: "0644"
       notify: Restart sshd via pki

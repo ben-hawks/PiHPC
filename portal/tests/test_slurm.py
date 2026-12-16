@@ -15,8 +15,8 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
-from ttportal import slurm  # noqa: E402
-from ttportal.collector import expand_hostlist  # noqa: E402
+from pihpc_portal import slurm  # noqa: E402
+from pihpc_portal.collector import expand_hostlist  # noqa: E402
 
 FIX = os.path.join(HERE, "fixtures")
 

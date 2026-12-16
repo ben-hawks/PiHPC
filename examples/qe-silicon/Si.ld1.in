@@ -9,7 +9,7 @@
  &inputp
     pseudotype=1,
     file_pseudopw='Si.pz-tm.UPF',
-    author='Tiny Titan qe-silicon example',
+    author='PiHPC qe-silicon example',
     lloc=2,
     tm=.true.,
  /

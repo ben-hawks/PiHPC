@@ -1,7 +1,7 @@
 {% extends "admin_base.html" %}
 {% block title %}Admin{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Administration</h1><div class="muted">Every change made here is executed by <code>tt-admin</code> and recorded in the audit log.</div></div></div>
+<div class="page-head"><div><h1>Administration</h1><div class="muted">Every change made here is executed by <code>pihpc-admin</code> and recorded in the audit log.</div></div></div>
 {% if errors %}<div class="banner warn"><strong>Collector errors:</strong> {% for k, v in errors.items() %}{{ k }}: {{ v }}{{ '; ' if not loop.last }}{% endfor %}</div>{% endif %}
 <section class="tiles">
   <a class="tile" href="{{ url_for('admin_users') }}"><div class="label">Users</div><div class="value">{{ n_users }}</div><div class="note">{{ n_locked }} locked</div></a>

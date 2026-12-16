@@ -1,5 +1,5 @@
 # in.melt - melting a Lennard-Jones crystal (LAMMPS input)
-# Adapted for Tiny Titan from the classic LAMMPS "melt" example
+# Adapted for PiHPC from the classic LAMMPS "melt" example
 # (https://github.com/lammps/lammps/tree/develop/examples/melt, GPL-2.0).
 # Pass sizes on the command line:  lmp -var cells 20 -var steps 1000 -var nrep 5 -in in.melt
 #   atoms = 4 * cells^3 (fcc lattice): cells=20 -> 32,000 atoms

@@ -13,40 +13,40 @@
     - ../ansible/roles/software/defaults/main.yml
     - ../ansible/roles/portal/defaults/main.yml
   vars:
-    tt_out: "{{ playbook_dir }}/rendered/{{ inventory_hostname }}"
+    pihpc_out: "{{ playbook_dir }}/rendered/{{ inventory_hostname }}"
     ansible_hostname: "{{ inventory_hostname }}"
-    ansible_fqdn: "{{ inventory_hostname }}.{{ tt_domain }}"
+    ansible_fqdn: "{{ inventory_hostname }}.{{ pihpc_domain }}"
     ansible_processor_vcpus: 4
     ansible_memtotal_mb: 3792
     ansible_distribution_release: bookworm
     ansible_architecture: aarch64
-    tt_slurm_cpus: 4
-    tt_slurm_mem: 3792
-    tt_app: sph
-    tt_app_lc: sph
-    tt_app_version: v2.0
-    tt_mpi_version: "4.1.4"
+    pihpc_slurm_cpus: 4
+    pihpc_slurm_mem: 3792
+    pihpc_app: sph
+    pihpc_app_lc: sph
+    pihpc_app_version: v2.0
+    pihpc_mpi_version: "4.1.4"
   tasks:
     - name: Find templates
       ansible.builtin.find:
         paths: "{{ playbook_dir }}/../ansible/roles"
         patterns: "*.j2"
         recurse: true
-      register: tt_tpl
+      register: pihpc_tpl
       run_once: true
       delegate_to: localhost
 
     - name: Output directory
       ansible.builtin.file:
-        path: "{{ tt_out }}"
+        path: "{{ pihpc_out }}"
         state: directory
         mode: "0755"
 
     - name: Render
       ansible.builtin.template:
         src: "{{ item.path }}"
-        dest: "{{ tt_out }}/{{ item.path | dirname | dirname | basename }}-{{ item.path | basename | regex_replace('\\.j2$', '') }}"
+        dest: "{{ pihpc_out }}/{{ item.path | dirname | dirname | basename }}-{{ item.path | basename | regex_replace('\\.j2$', '') }}"
         mode: "0644"
-      loop: "{{ tt_tpl.files }}"
+      loop: "{{ pihpc_tpl.files }}"
       loop_control:
         label: "{{ item.path | basename }}"

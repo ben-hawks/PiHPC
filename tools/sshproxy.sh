@@ -1,31 +1,31 @@
 #!/usr/bin/env bash
-# sshproxy.sh -- get a 24-hour Tiny Titan SSH certificate (modelled on NERSC's sshproxy.sh).
+# sshproxy.sh -- get a 24-hour PiHPC SSH certificate (modelled on NERSC's sshproxy.sh).
 #
 # A new ed25519 key pair is generated locally; only the PUBLIC key is sent, with
 # your password + one-time password, over HTTPS to the portal. The portal's
 # user CA signs it and the certificate is written next to the private key:
 #
-#     ~/.ssh/tinytitan            private key (never leaves this machine)
-#     ~/.ssh/tinytitan-cert.pub   certificate, valid for 24 hours
+#     ~/.ssh/pihpc            private key (never leaves this machine)
+#     ~/.ssh/pihpc-cert.pub   certificate, valid for 24 hours
 #
-# Then:  ssh -i ~/.ssh/tinytitan <user>@login01
+# Then:  ssh -i ~/.ssh/pihpc <user>@login01
 #
 # Usage: sshproxy.sh [-u user] [-o keyfile] [-U portal_url] [-c ca_cert] [-a] [-h]
 set -euo pipefail
 
 user="${USER:-$(id -un)}"
-keyfile="$HOME/.ssh/tinytitan"
-url="${TT_PORTAL_URL:-https://portal}"
-cacert="${TT_CA_CERT:-}"
+keyfile="$HOME/.ssh/pihpc"
+url="${PIHPC_PORTAL_URL:-https://portal}"
+cacert="${PIHPC_CA_CERT:-}"
 add_agent=0
 
 usage() {
     cat <<EOF
 Usage: $(basename "$0") [options]
   -u <user>      cluster username (default: $user)
-  -o <file>      private key path (default: ~/.ssh/tinytitan); certificate is <file>-cert.pub
-  -U <url>       portal base URL (default: $url, or \$TT_PORTAL_URL)
-  -c <file>      CA certificate for the portal's HTTPS (default: system store, or \$TT_CA_CERT)
+  -o <file>      private key path (default: ~/.ssh/pihpc); certificate is <file>-cert.pub
+  -U <url>       portal base URL (default: $url, or \$PIHPC_PORTAL_URL)
+  -c <file>      CA certificate for the portal's HTTPS (default: system store, or \$PIHPC_CA_CERT)
   -a             also add the key and certificate to ssh-agent (expires with the certificate)
   -h             show this help
 You will be prompted for your password immediately followed by your 6-digit OTP
@@ -66,7 +66,7 @@ echo
 tmpdir="$(mktemp -d)"
 trap 'rm -rf "$tmpdir"' EXIT
 chmod 700 "$tmpdir"
-ssh-keygen -q -t ed25519 -N '' -C "${user}@tinytitan-sshproxy" -f "$tmpdir/key"
+ssh-keygen -q -t ed25519 -N '' -C "${user}@pihpc-sshproxy" -f "$tmpdir/key"
 
 # Credentials go to curl on stdin as a config file, never on the command line
 # (where other users could see them with ps).

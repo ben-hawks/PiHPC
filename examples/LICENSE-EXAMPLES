@@ -1,9 +1,9 @@
 MIT License
 
-Copyright (c) 2026 The Tiny Titan project
+Copyright (c) 2026 The PiHPC project
 
 Applies to all source code, scripts and inputs in this directory that were written for
-Tiny Titan, unless a file says otherwise. Third-party software used by the examples
+PiHPC, unless a file says otherwise. Third-party software used by the examples
 (LAMMPS, Quantum ESPRESSO, HPCC, BWA, SAMtools, BCFtools, scikit-learn, ...) is
 installed from Debian packages and keeps its own license; see each example's README.
 

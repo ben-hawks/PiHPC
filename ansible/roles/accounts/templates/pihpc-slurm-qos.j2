@@ -1,5 +1,5 @@
 #!/bin/bash
-# Managed by Ansible (Tiny Titan): create/update the QOS definitions
+# Managed by Ansible (PiHPC): create/update the QOS definitions
 # (debug, regular, interactive, shared, premium, demo) in slurmdbd.
 set -euo pipefail
 changed=0
@@ -12,7 +12,7 @@ apply() {
     out=$(sacctmgr -i modify qos where name="$name" set "$@" 2>&1 || true)
     grep -q "Modified qos" <<<"$out" && changed=1 || true
 }
-{% for q in tt_slurm_qos %}
+{% for q in pihpc_slurm_qos %}
 apply {{ q.name }} Priority={{ q.priority }} MaxWall={{ q.max_wall }} \
     MaxTRESPerJob={{ q.max_tres_per_job | default('node=-1') }} \
     MaxJobsPerUser={{ q.max_jobs_per_user | default(-1) }} Flags={{ q.flags | default("DenyOnLimit") }}

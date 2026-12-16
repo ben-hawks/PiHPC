@@ -1,10 +1,10 @@
 ---
-# Accounts bootstrap (head only): tt-admin, cluster.json, Slurm QOS,
+# Accounts bootstrap (head only): pihpc-admin, cluster.json, Slurm QOS,
 # initial projects, the kiosk service account and initial admins.
-- name: Install tt-admin
+- name: Install pihpc-admin
   ansible.builtin.copy:
-    src: "{{ playbook_dir }}/../tools/tt-admin"
-    dest: /usr/local/sbin/tt-admin
+    src: "{{ playbook_dir }}/../tools/pihpc-admin"
+    dest: /usr/local/sbin/pihpc-admin
     owner: root
     group: root
     mode: "0750"
@@ -17,13 +17,13 @@
     group: root
     mode: "0750"
   loop:
-    - /var/lib/tinytitan
-    - /var/log/tinytitan
+    - /var/lib/pihpc
+    - /var/log/pihpc
 
-- name: Cluster description for tt-admin and the portal
+- name: Cluster description for pihpc-admin and the portal
   ansible.builtin.template:
     src: cluster.json.j2
-    dest: /etc/tinytitan/cluster.json
+    dest: /etc/pihpc/cluster.json
     owner: root
     group: root
     mode: "0644"
@@ -31,87 +31,87 @@
 
 - name: QOS sync script
   ansible.builtin.template:
-    src: tt-slurm-qos.j2
-    dest: /usr/local/sbin/tt-slurm-qos
+    src: pihpc-slurm-qos.j2
+    dest: /usr/local/sbin/pihpc-slurm-qos
     mode: "0750"
-  when: tt_slurm_accounting
+  when: pihpc_slurm_accounting
 
 - name: Create/update Slurm QOS
-  ansible.builtin.command: /usr/local/sbin/tt-slurm-qos
-  register: tt_qos
-  changed_when: "'changed' in tt_qos.stdout"
-  when: tt_slurm_accounting
+  ansible.builtin.command: /usr/local/sbin/pihpc-slurm-qos
+  register: pihpc_qos
+  changed_when: "'changed' in pihpc_qos.stdout"
+  when: pihpc_slurm_accounting
 
 - name: Existing LDAP groups
   ansible.builtin.command: getent group
-  register: tt_groups
+  register: pihpc_groups
   changed_when: false
 
 - name: Existing LDAP users
   ansible.builtin.command: getent passwd
-  register: tt_users
+  register: pihpc_users
   changed_when: false
 
 - name: Create projects
   ansible.builtin.command:
-    cmd: /usr/local/sbin/tt-admin project-add --json-args -
-    stdin: "{{ {'project': item, 'description': item ~ ' (' ~ tt_cluster_name ~ ')'} | to_json }}"
-  loop: "{{ (tt_initial_projects + [tt_demo_project]) | unique }}"
-  when: tt_groups.stdout_lines | select('match', item ~ ':') | list | length == 0
+    cmd: /usr/local/sbin/pihpc-admin project-add --json-args -
+    stdin: "{{ {'project': item, 'description': item ~ ' (' ~ pihpc_cluster_name ~ ')'} | to_json }}"
+  loop: "{{ (pihpc_initial_projects + [pihpc_demo_project]) | unique }}"
+  when: pihpc_groups.stdout_lines | select('match', item ~ ':') | list | length == 0
   changed_when: true
 
 - name: Project QOS access (default regular)
   ansible.builtin.command: >-
     sacctmgr -i modify account where name={{ item }}
-    set qos={{ tt_slurm_user_qos | join(',') }} defaultqos={{ tt_slurm_default_qos }}
-  loop: "{{ tt_initial_projects }}"
-  register: tt_acct_qos
-  changed_when: "'Modified' in tt_acct_qos.stdout"
-  when: tt_slurm_accounting
+    set qos={{ pihpc_slurm_user_qos | join(',') }} defaultqos={{ pihpc_slurm_default_qos }}
+  loop: "{{ pihpc_initial_projects }}"
+  register: pihpc_acct_qos
+  changed_when: "'Modified' in pihpc_acct_qos.stdout"
+  when: pihpc_slurm_accounting
 
 - name: Demo project QOS
   ansible.builtin.command: >-
-    sacctmgr -i modify account where name={{ tt_demo_project }}
+    sacctmgr -i modify account where name={{ pihpc_demo_project }}
     set qos=demo defaultqos=demo
-  register: tt_demo_qos
-  changed_when: "'Modified' in tt_demo_qos.stdout"
-  when: tt_slurm_accounting
+  register: pihpc_demo_qos
+  changed_when: "'Modified' in pihpc_demo_qos.stdout"
+  when: pihpc_slurm_accounting
 
 - name: Kiosk service account
   ansible.builtin.command:
-    cmd: /usr/local/sbin/tt-admin user-add --json-args -
-    stdin: "{{ {'user': tt_demo_user, 'name': 'Tiny Titan kiosk', 'project': tt_demo_project, 'shell': '/bin/bash'} | to_json }}"
-  when: tt_users.stdout_lines | select('match', tt_demo_user ~ ':') | list | length == 0
+    cmd: /usr/local/sbin/pihpc-admin user-add --json-args -
+    stdin: "{{ {'user': pihpc_demo_user, 'name': 'PiHPC kiosk', 'project': pihpc_demo_project, 'shell': '/bin/bash'} | to_json }}"
+  when: pihpc_users.stdout_lines | select('match', pihpc_demo_user ~ ':') | list | length == 0
   changed_when: true
   no_log: true   # output carries the generated (unused) password
 
 - name: Initial admins (created once; skipped if the user exists)
   ansible.builtin.command:
-    cmd: /usr/local/sbin/tt-admin user-add --json-args -
-    stdin: "{{ tt_req | to_json }}"
+    cmd: /usr/local/sbin/pihpc-admin user-add --json-args -
+    stdin: "{{ pihpc_req | to_json }}"
   vars:
-    tt_req:
+    pihpc_req:
       user: "{{ item.user }}"
       name: "{{ item.name | default(item.user) }}"
-      project: "{{ item.project | default(tt_initial_projects[0]) }}"
+      project: "{{ item.project | default(pihpc_initial_projects[0]) }}"
       admin: true
       must_change: true
-  loop: "{{ tt_initial_admins }}"
+  loop: "{{ pihpc_initial_admins }}"
   loop_control:
     label: "{{ item.user }}"
-  when: tt_users.stdout_lines | select('match', item.user ~ ':') | list | length == 0
-  register: tt_admin_created
+  when: pihpc_users.stdout_lines | select('match', item.user ~ ':') | list | length == 0
+  register: pihpc_admin_created
   changed_when: true
   no_log: true
 
 - name: Save initial admin passwords on the controller
   ansible.builtin.copy:
     content: "{{ (item.stdout | from_json).initial_password }}\n"
-    dest: "{{ tt_secrets_dir }}/initial-password-{{ item.item.user }}"
+    dest: "{{ pihpc_secrets_dir }}/initial-password-{{ item.item.user }}"
     mode: "0600"
   delegate_to: localhost
   become: false
-  loop: "{{ tt_admin_created.results | default([]) }}"
+  loop: "{{ pihpc_admin_created.results | default([]) }}"
   loop_control:
     label: "{{ item.item.user | default('') }}"
   when: item.stdout is defined and 'initial_password' in item.stdout

@@ -2,16 +2,16 @@
 # Environment every node shares ($SCRATCH, $CFS ...), then login-node policy.
 - name: Perlmutter-style environment variables
   ansible.builtin.copy:
-    dest: /etc/profile.d/tinytitan.sh
+    dest: /etc/profile.d/pihpc.sh
     mode: "0644"
     content: |
-      # Managed by Ansible (Tiny Titan)
-      if [ "$(id -u)" -ge {{ tt_uid_min }} ]; then
+      # Managed by Ansible (PiHPC)
+      if [ "$(id -u)" -ge {{ pihpc_uid_min }} ]; then
           u0=$(printf %.1s "$USER")
-          export SCRATCH={{ tt_path_scratch }}/$u0/$USER
-          export CFS={{ tt_path_cfs }}
-          export NERSC_HOST={{ tt_cluster_name }}   # some NERSC docs/scripts look for this
-          export TT_CLUSTER={{ tt_cluster_name }}
+          export SCRATCH={{ pihpc_path_scratch }}/$u0/$USER
+          export CFS={{ pihpc_path_cfs }}
+          export NERSC_HOST={{ pihpc_cluster_name }}   # some NERSC docs/scripts look for this
+          export PIHPC_CLUSTER={{ pihpc_cluster_name }}
       fi
 
 - name: Login node policy
@@ -24,17 +24,17 @@
 
     - name: fail2ban for sshd
       ansible.builtin.copy:
-        dest: /etc/fail2ban/jail.d/tinytitan.conf
+        dest: /etc/fail2ban/jail.d/pihpc.conf
         mode: "0644"
         content: |
-          # Managed by Ansible (Tiny Titan)
+          # Managed by Ansible (PiHPC)
           [sshd]
           enabled = true
           backend = systemd
           maxretry = 5
           findtime = 10m
           bantime = 30m
-          ignoreip = 127.0.0.1/8 {{ groups['all'] | map('extract', hostvars, 'tt_ip') | join(' ') }}
+          ignoreip = 127.0.0.1/8 {{ groups['all'] | map('extract', hostvars, 'pihpc_ip') | join(' ') }}
       notify: Restart fail2ban
 
     - name: fail2ban running
@@ -46,13 +46,13 @@
     # Nobody gets to monopolise the login node (NERSC limits these too)
     - name: Per-user resource limits on the login node
       ansible.builtin.copy:
-        dest: /etc/systemd/system/user-.slice.d/50-tinytitan.conf
+        dest: /etc/systemd/system/user-.slice.d/50-pihpc.conf
         mode: "0644"
         content: |
-          # Managed by Ansible (Tiny Titan): applies to every user's login sessions
+          # Managed by Ansible (PiHPC): applies to every user's login sessions
           [Slice]
-          CPUQuota={{ tt_login_user_cpu_quota }}
-          MemoryMax={{ tt_login_user_memory_max }}
+          CPUQuota={{ pihpc_login_user_cpu_quota }}
+          MemoryMax={{ pihpc_login_user_memory_max }}
           TasksMax=256
       notify: Reload systemd
 
@@ -86,8 +86,8 @@
 
     - name: Live status in the MOTD
       ansible.builtin.template:
-        src: 50-tinytitan-status.j2
-        dest: /etc/update-motd.d/50-tinytitan-status
+        src: 50-pihpc-status.j2
+        dest: /etc/update-motd.d/50-pihpc-status
         mode: "0755"
 
     - name: NERSC-style helper commands

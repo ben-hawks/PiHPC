@@ -82,10 +82,10 @@ def mfa_enrolled(user):
 
 
 def sshproxy_script_path():
-    cfgpath = current_app.ttcfg.get("sshproxy_script")
+    cfgpath = current_app.pihpc_cfg.get("sshproxy_script")
     here = os.path.dirname(os.path.abspath(__file__))
     for p in (cfgpath, os.path.join(here, "..", "..", "tools", "sshproxy.sh"),
-              "/usr/local/share/tinytitan/sshproxy.sh"):
+              "/usr/local/share/pihpc/sshproxy.sh"):
         if p and os.path.isfile(p):
             return p
     return None
@@ -200,7 +200,7 @@ def register(app):
         slurm = app.collector.slurm
         data = {"assocs": [], "default_account": "", "usage": [], "fairshare": [],
                 "history": [], "slurm_error": None}
-        if app.ttcfg.accounting:
+        if app.pihpc_cfg.accounting:
             try:
                 data["assocs"] = slurm.user_assocs(user)
                 data["default_account"] = slurm.user_default_account(user)
@@ -295,10 +295,10 @@ def register(app):
         tmp = None
         try:
             if not pubkey:
-                tmp = tempfile.mkdtemp(prefix="ttp-key-")
-                keyfile = os.path.join(tmp, "tinytitan")
+                tmp = tempfile.mkdtemp(prefix="pihpc-key-")
+                keyfile = os.path.join(tmp, "pihpc")
                 subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C",
-                                "%s@%s" % (g.user, app.ttcfg.cluster.get("cluster_name")),
+                                "%s@%s" % (g.user, app.pihpc_cfg.cluster.get("cluster_name")),
                                 "-f", keyfile], check=True, timeout=30,
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 with open(keyfile) as fh:

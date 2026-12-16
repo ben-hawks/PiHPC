@@ -1,6 +1,0 @@
-{% extends "admin_base.html" %}
-{% block title %}Audit log{% endblock %}
-{% block content %}
-<div class="page-head"><div><h1>Audit log</h1><div class="muted">Last {{ audit|length }} entries from <code>/var/log/tinytitan/audit.log</code> (newest first). Secrets are redacted.</div></div></div>
-<section class="panel">{% include "_audit_table.html" %}</section>
-{% endblock %}

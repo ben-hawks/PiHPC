@@ -1,6 +1,6 @@
-# Managed by Ansible (Tiny Titan): receive logs from every node over TCP
+# Managed by Ansible (PiHPC): receive logs from every node over TCP
 module(load="imtcp")
-input(type="imtcp" port="514" address="{{ tt_head_ip }}" ruleset="remote")
+input(type="imtcp" port="514" address="{{ pihpc_head_ip }}" ruleset="remote")
 
 template(name="PerHost" type="string" string="/var/log/remote/%HOSTNAME%/%PROGRAMNAME%.log")
 ruleset(name="remote") {

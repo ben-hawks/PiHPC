@@ -1,10 +1,10 @@
-# Managed by Ansible (Tiny Titan): cluster time server
-{% if tt_network_mode != 'isolated' %}
+# Managed by Ansible (PiHPC): cluster time server
+{% if pihpc_network_mode != 'isolated' %}
 pool 2.debian.pool.ntp.org iburst
 {% endif %}
 # Keep serving time even with no upstream (isolated network)
 local stratum 8 orphan
-allow {{ tt_cluster_subnet }}
+allow {{ pihpc_cluster_subnet }}
 makestep 1.0 -1
 driftfile /var/lib/chrony/chrony.drift
 rtcsync

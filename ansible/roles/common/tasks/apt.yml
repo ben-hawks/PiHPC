@@ -3,34 +3,34 @@
 # (filled by stage.yml). Other modes keep the stock Raspberry Pi OS sources.
 - name: Offline repository signing key
   ansible.builtin.copy:
-    src: "{{ tt_secrets_dir }}/repo-signing.asc"
-    dest: /etc/apt/keyrings/tinytitan.asc
+    src: "{{ pihpc_secrets_dir }}/repo-signing.asc"
+    dest: /etc/apt/keyrings/pihpc.asc
     mode: "0644"
-  when: tt_network_mode == 'isolated'
+  when: pihpc_network_mode == 'isolated'
 
 - name: Offline repository source
   ansible.builtin.copy:
-    dest: /etc/apt/sources.list.d/tinytitan.sources
+    dest: /etc/apt/sources.list.d/pihpc.sources
     mode: "0644"
     content: |
-      # Managed by Ansible (Tiny Titan): cluster offline repository on the head node
+      # Managed by Ansible (PiHPC): cluster offline repository on the head node
       Types: deb
-      URIs: {{ 'file:///srv/tinytitan/repo' if inventory_hostname in groups['head'] else 'http://repo/tinytitan' }}
+      URIs: {{ 'file:///srv/pihpc/repo' if inventory_hostname in groups['head'] else 'http://repo/pihpc' }}
       Suites: ./
-      Signed-By: /etc/apt/keyrings/tinytitan.asc
-  when: tt_network_mode == 'isolated'
+      Signed-By: /etc/apt/keyrings/pihpc.asc
+  when: pihpc_network_mode == 'isolated'
 
 - name: Find stock apt sources
   ansible.builtin.find:
     paths: [/etc/apt, /etc/apt/sources.list.d]
     patterns: ["sources.list", "*.list", "*.sources"]
-    excludes: ["tinytitan.sources"]
-  register: tt_stock_sources
-  when: tt_network_mode == 'isolated'
+    excludes: ["pihpc.sources"]
+  register: pihpc_stock_sources
+  when: pihpc_network_mode == 'isolated'
 
 - name: Disable stock apt sources in isolated mode
   ansible.builtin.command:
-    cmd: mv {{ item.path }} {{ item.path }}.tt-disabled
-    creates: "{{ item.path }}.tt-disabled"
-  loop: "{{ tt_stock_sources.files | default([]) }}"
-  when: tt_network_mode == 'isolated'
+    cmd: mv {{ item.path }} {{ item.path }}.pihpc-disabled
+    creates: "{{ item.path }}.pihpc-disabled"
+  loop: "{{ pihpc_stock_sources.files | default([]) }}"
+  when: pihpc_network_mode == 'isolated'

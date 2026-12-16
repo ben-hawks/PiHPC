@@ -1,6 +1,6 @@
 ---
 # Web portal on the head node (status, My account, admin). The portal runs as
-# the unprivileged ttportal user; every change goes through sudo to tt-admin,
+# the unprivileged pihpc_portal user; every change goes through sudo to pihpc-admin,
 # which checks the caller and writes an audit log. See portal/DEPLOY.md.
 - name: Portal packages
   ansible.builtin.apt:
@@ -9,76 +9,76 @@
 
 - name: Portal service user (local, not in LDAP)
   ansible.builtin.user:
-    name: ttportal
+    name: pihpc_portal
     system: true
-    home: /var/lib/ttportal
+    home: /var/lib/pihpc_portal
     create_home: true
     shell: /usr/sbin/nologin
-    comment: Tiny Titan portal
+    comment: PiHPC portal
 
 - name: Portal code directory
   ansible.builtin.file:
-    path: "{{ tt_portal_lib }}"
+    path: "{{ pihpc_portal_lib }}"
     state: directory
     mode: "0755"
 
 - name: Portal code
   ansible.posix.synchronize:
-    src: "{{ playbook_dir }}/../portal/ttportal"
-    dest: "{{ tt_portal_lib }}/"
+    src: "{{ playbook_dir }}/../portal/pihpc_portal"
+    dest: "{{ pihpc_portal_lib }}/"
     delete: true
     rsync_opts: ["--exclude=__pycache__", "--chmod=D0755,F0644", "--chown=root:root"]
-  notify: Restart ttportal
+  notify: Restart pihpc_portal
 
 - name: sshproxy client served by the portal
   ansible.builtin.copy:
     src: "{{ playbook_dir }}/../tools/sshproxy.sh"
-    dest: /usr/local/share/tinytitan/sshproxy.sh
+    dest: /usr/local/share/pihpc/sshproxy.sh
     mode: "0644"
 
 - name: Portal settings
   ansible.builtin.template:
     src: portal.ini.j2
-    dest: /etc/tinytitan/portal.ini
+    dest: /etc/pihpc/portal.ini
     mode: "0644"
-  notify: Restart ttportal
+  notify: Restart pihpc_portal
 
-- name: Session signing secret (readable by ttportal only)
+- name: Session signing secret (readable by pihpc_portal only)
   ansible.builtin.copy:
-    dest: /etc/tinytitan/portal.secret
-    content: "{{ tt_portal_secret }}\n"
+    dest: /etc/pihpc/portal.secret
+    content: "{{ pihpc_portal_secret }}\n"
     owner: root
-    group: ttportal
+    group: pihpc_portal
     mode: "0640"
   no_log: true
-  notify: Restart ttportal
+  notify: Restart pihpc_portal
 
-- name: MFA secrets file on the head (tt-admin keeps it)
+- name: MFA secrets file on the head (pihpc-admin keeps it)
   ansible.builtin.file:
-    path: /etc/tinytitan/users.oath
+    path: /etc/pihpc/users.oath
     state: touch
     mode: "0600"
     access_time: preserve
     modification_time: preserve
 
-- name: The portal's only privilege - sudo to tt-admin
+- name: The portal's only privilege - sudo to pihpc-admin
   ansible.builtin.copy:
-    dest: /etc/sudoers.d/ttportal
+    dest: /etc/sudoers.d/pihpc_portal
     mode: "0440"
     validate: visudo -cf %s
     content: |
-      # Managed by Ansible (Tiny Titan)
-      Defaults:ttportal !requiretty
-      ttportal ALL=(root) NOPASSWD: /usr/local/sbin/tt-admin *
+      # Managed by Ansible (PiHPC)
+      Defaults:pihpc_portal !requiretty
+      pihpc_portal ALL=(root) NOPASSWD: /usr/local/sbin/pihpc-admin *
       # Admins on the head can use the same helper directly (acts as SUDO_USER)
-      %{{ tt_admin_group }} ALL=(root) /usr/local/sbin/tt-admin *
+      %{{ pihpc_admin_group }} ALL=(root) /usr/local/sbin/pihpc-admin *
 
 - name: Audit log rotation
   ansible.builtin.copy:
-    dest: /etc/logrotate.d/tinytitan-audit
+    dest: /etc/logrotate.d/pihpc-audit
     mode: "0644"
     content: |
-      /var/log/tinytitan/audit.log {
+      /var/log/pihpc/audit.log {
           weekly
           rotate 52
           compress
@@ -89,28 +89,28 @@
 
 - name: Portal systemd unit
   ansible.builtin.template:
-    src: ttportal.service.j2
-    dest: /etc/systemd/system/ttportal.service
+    src: pihpc_portal.service.j2
+    dest: /etc/systemd/system/pihpc_portal.service
     mode: "0644"
-  notify: Restart ttportal
+  notify: Restart pihpc_portal
 
 - name: nginx portal site (TLS)
   ansible.builtin.template:
     src: nginx-portal.conf.j2
-    dest: /etc/nginx/sites-available/tinytitan-portal
+    dest: /etc/nginx/sites-available/pihpc-portal
     mode: "0644"
   notify: Reload nginx for the portal
 
 - name: Enable the nginx portal site
   ansible.builtin.file:
-    src: /etc/nginx/sites-available/tinytitan-portal
-    dest: /etc/nginx/sites-enabled/tinytitan-portal
+    src: /etc/nginx/sites-available/pihpc-portal
+    dest: /etc/nginx/sites-enabled/pihpc-portal
     state: link
   notify: Reload nginx for the portal
 
 - name: Portal running
   ansible.builtin.systemd:
-    name: ttportal
+    name: pihpc_portal
     enabled: true
     state: started
     daemon_reload: true

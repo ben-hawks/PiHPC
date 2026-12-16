@@ -1,15 +1,15 @@
-# Tiny Titan inventory: Perlmutter-style naming. Small 9-Pi layout: one Pi is head, login and vis.
+# PiHPC inventory: Perlmutter-style naming. Small 9-Pi layout: one Pi is head, login and vis.
 #
 # Flash every Pi with the same Raspberry Pi OS image using Raspberry Pi Imager,
-# setting: hostname (below), the admin user (tt_admin_user), and your SSH public key.
+# setting: hostname (below), the admin user (pihpc_admin_user), and your SSH public key.
 #
-# tt_ip              the node's address on the cluster network
-# tt_bootstrap_host  how to reach the node *before* the first run has set its
+# pihpc_ip              the node's address on the cluster network
+# pihpc_bootstrap_host  how to reach the node *before* the first run has set its
 #                    static address (mDNS works out of the box on Raspberry Pi OS)
 all:
   vars:
-    ansible_user: "{{ tt_admin_user }}"
-    ansible_host: "{{ tt_bootstrap_host | default(tt_ip) if tt_bootstrap | default(false) | bool else tt_ip }}"
+    ansible_user: "{{ pihpc_admin_user }}"
+    ansible_host: "{{ pihpc_bootstrap_host | default(pihpc_ip) if pihpc_bootstrap | default(false) | bool else pihpc_ip }}"
   children:
     head:
       hosts:
@@ -31,12 +31,12 @@ all:
         nid0007:
         nid0008:
   hosts:
-    login01: {tt_ip: 10.10.0.1, tt_bootstrap_host: login01.local}
-    nid0001: {tt_ip: 10.10.0.101, tt_bootstrap_host: nid0001.local}
-    nid0002: {tt_ip: 10.10.0.102, tt_bootstrap_host: nid0002.local}
-    nid0003: {tt_ip: 10.10.0.103, tt_bootstrap_host: nid0003.local}
-    nid0004: {tt_ip: 10.10.0.104, tt_bootstrap_host: nid0004.local}
-    nid0005: {tt_ip: 10.10.0.105, tt_bootstrap_host: nid0005.local}
-    nid0006: {tt_ip: 10.10.0.106, tt_bootstrap_host: nid0006.local}
-    nid0007: {tt_ip: 10.10.0.107, tt_bootstrap_host: nid0007.local}
-    nid0008: {tt_ip: 10.10.0.108, tt_bootstrap_host: nid0008.local}
+    login01: {pihpc_ip: 10.10.0.1, pihpc_bootstrap_host: login01.local}
+    nid0001: {pihpc_ip: 10.10.0.101, pihpc_bootstrap_host: nid0001.local}
+    nid0002: {pihpc_ip: 10.10.0.102, pihpc_bootstrap_host: nid0002.local}
+    nid0003: {pihpc_ip: 10.10.0.103, pihpc_bootstrap_host: nid0003.local}
+    nid0004: {pihpc_ip: 10.10.0.104, pihpc_bootstrap_host: nid0004.local}
+    nid0005: {pihpc_ip: 10.10.0.105, pihpc_bootstrap_host: nid0005.local}
+    nid0006: {pihpc_ip: 10.10.0.106, pihpc_bootstrap_host: nid0006.local}
+    nid0007: {pihpc_ip: 10.10.0.107, pihpc_bootstrap_host: nid0007.local}
+    nid0008: {pihpc_ip: 10.10.0.108, pihpc_bootstrap_host: nid0008.local}

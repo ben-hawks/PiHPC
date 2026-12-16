@@ -1,82 +1,82 @@
 ---
-# Tiny Titan cluster-wide settings. See docs/ARCHITECTURE.md.
+# PiHPC cluster-wide settings. See docs/ARCHITECTURE.md.
 
-tt_cluster_name: tinytitan
-tt_domain: tinytitan.local
-tt_admin_user: sysadmin                 # local admin created by Raspberry Pi Imager on every node (UID 1000)
+pihpc_cluster_name: pihpc
+pihpc_domain: pihpc.local
+pihpc_admin_user: sysadmin                 # local admin created by Raspberry Pi Imager on every node (UID 1000)
 
 # --- networking -----------------------------------------------------------
 # isolated: no internet; packages from the head's offline repo, time from the head
 # gateway:  head is dual-homed and NATs the private cluster network
 # flat:     every node on an existing LAN with a router
-tt_network_mode: isolated
-tt_cluster_iface: eth0
-tt_cluster_prefix: 24
-tt_cluster_subnet: 10.10.0.0/24           # must contain every tt_ip
+pihpc_network_mode: isolated
+pihpc_cluster_iface: eth0
+pihpc_cluster_prefix: 24
+pihpc_cluster_subnet: 10.10.0.0/24           # must contain every pihpc_ip
 # The head serves provisioning DHCP (reservations by hostname) on its own
 # network; never on a LAN that already has a router (flat mode).
-tt_head_dhcp: "{{ tt_network_mode != 'flat' }}"
-tt_dhcp_pool: 10.10.0.200,10.10.0.250,255.255.255.0   # for unknown machines only
-tt_gateway_uplink_iface: wlan0          # gateway mode: head's outside interface
-tt_flat_gateway: 192.168.1.1            # flat mode: LAN router
-tt_upstream_dns: ["192.168.1.1"]         # flat/gateway: resolvers dnsmasq forwards to
-tt_bootstrap: false                     # true for the first run (reach nodes via tt_bootstrap_host)
+pihpc_head_dhcp: "{{ pihpc_network_mode != 'flat' }}"
+pihpc_dhcp_pool: 10.10.0.200,10.10.0.250,255.255.255.0   # for unknown machines only
+pihpc_gateway_uplink_iface: wlan0          # gateway mode: head's outside interface
+pihpc_flat_gateway: 192.168.1.1            # flat mode: LAN router
+pihpc_upstream_dns: ["192.168.1.1"]         # flat/gateway: resolvers dnsmasq forwards to
+pihpc_bootstrap: false                     # true for the first run (reach nodes via pihpc_bootstrap_host)
 
 # Service aliases (all on the head node), as real sites name services, not machines
-tt_head: "{{ groups['head'][0] }}"
-tt_head_ip: "{{ hostvars[tt_head].tt_ip }}"
-tt_service_aliases: [slurmctl, slurmdb, ldap, nfs, ntp, portal, repo, logs]
+pihpc_head: "{{ groups['head'][0] }}"
+pihpc_head_ip: "{{ hostvars[pihpc_head].pihpc_ip }}"
+pihpc_service_aliases: [slurmctl, slurmdb, ldap, nfs, ntp, portal, repo, logs]
 
 # --- identity --------------------------------------------------------------
-tt_ldap_base_dn: "dc={{ tt_domain.split('.') | join(',dc=') }}"
-tt_ldap_admin_dn: "cn=admin,{{ tt_ldap_base_dn }}"
-tt_uid_min: 20000
-tt_project_gid_min: 60000
-tt_admin_group: ttadmin
-tt_admin_group_gid: 59000
+pihpc_ldap_base_dn: "dc={{ pihpc_domain.split('.') | join(',dc=') }}"
+pihpc_ldap_admin_dn: "cn=admin,{{ pihpc_ldap_base_dn }}"
+pihpc_uid_min: 20000
+pihpc_project_gid_min: 60000
+pihpc_admin_group: pihpc_admins
+pihpc_admin_group_gid: 59000
 # Initial cluster accounts; afterwards manage users in the web portal (Iris-style)
-tt_initial_admins: []        # e.g. [{user: alice, name: "Alice Smith", project: m0001}]; passwords land in secrets/initial-password-<user>
-tt_initial_projects:
-  - {name: m0001, description: "Tiny Titan training project"}
+pihpc_initial_admins: []        # e.g. [{user: alice, name: "Alice Smith", project: m0001}]; passwords land in secrets/initial-password-<user>
+pihpc_initial_projects:
+  - {name: m0001, description: "PiHPC training project"}
 
 # --- storage (Perlmutter-style) -------------------------------------------
-tt_path_homes: /global/homes
-tt_path_scratch: /pscratch/sd
-tt_path_cfs: /global/cfs/cdirs
-tt_path_software: /global/common/software
-tt_scratch_purge_days: 14
-tt_home_snapshot: true                  # nightly rsync snapshot of /global/homes on head
+pihpc_path_homes: /global/homes
+pihpc_path_scratch: /pscratch/sd
+pihpc_path_cfs: /global/cfs/cdirs
+pihpc_path_software: /global/common/software
+pihpc_scratch_purge_days: 14
+pihpc_home_snapshot: true                  # nightly rsync snapshot of /global/homes on head
 
 # --- Slurm -----------------------------------------------------------------
-tt_slurm_accounting: true               # slurmdbd + MariaDB on the head
-tt_slurm_qos:
+pihpc_slurm_accounting: true               # slurmdbd + MariaDB on the head
+pihpc_slurm_qos:
   - {name: debug,       priority: 2000, max_wall: "00:30:00", max_tres_per_job: "node=2", max_jobs_per_user: 2}
   - {name: regular,     priority: 1000, max_wall: "04:00:00"}
   - {name: interactive, priority: 3000, max_wall: "02:00:00", max_jobs_per_user: 1}
   - {name: shared,      priority: 1000, max_wall: "04:00:00", max_tres_per_job: "node=1"}
   - {name: premium,     priority: 5000, max_wall: "04:00:00"}
   - {name: demo,        priority: 9000, max_wall: "12:00:00", flags: "DenyOnLimit,OverPartQOS"}   # kiosk service account only
-tt_slurm_default_qos: regular
-tt_slurm_user_qos: [debug, regular, interactive, shared]   # premium is granted by admins
-tt_healthcheck_max_temp_c: 80
-tt_demo_user: ttdemo                    # LDAP service account the kiosk runs as
-tt_demo_project: demo
+pihpc_slurm_default_qos: regular
+pihpc_slurm_user_qos: [debug, regular, interactive, shared]   # premium is granted by admins
+pihpc_healthcheck_max_temp_c: 80
+pihpc_demo_user: pihpc_demo                    # LDAP service account the kiosk runs as
+pihpc_demo_project: demo
 
 # --- MPI / software ------------------------------------------------------------
-tt_default_mpi: openmpi
-tt_sources_dir: "{{ playbook_dir }}/../.."   # SPH/ and PiBrot/ checked out next to TinySetup/
+pihpc_default_mpi: openmpi
+pihpc_sources_dir: "{{ playbook_dir }}/../.."   # SPH/ and PiBrot/ checked out next to TinySetup/
 
 # --- login nodes -----------------------------------------------------------
-tt_login_user_cpu_quota: 200%
-tt_login_user_memory_max: 512M
-tt_mfa_required: true                   # password logins on login nodes need password + TOTP
+pihpc_login_user_cpu_quota: 200%
+pihpc_login_user_memory_max: 512M
+pihpc_mfa_required: true                   # password logins on login nodes need password + TOTP
 
 # --- monitoring / logging ------------------------------------------------------
-tt_node_exporter_port: 9100
+pihpc_node_exporter_port: 9100
 
 # --- secrets ---------------------------------------------------------------
 # Generated on the controller on first run and kept out of git.
-tt_secrets_dir: "{{ playbook_dir }}/secrets"
-tt_ldap_admin_password: "{{ lookup('ansible.builtin.password', tt_secrets_dir ~ '/ldap_admin chars=ascii_letters,digits length=32') }}"
-tt_slurmdb_password: "{{ lookup('ansible.builtin.password', tt_secrets_dir ~ '/slurmdb chars=ascii_letters,digits length=32') }}"
-tt_portal_secret: "{{ lookup('ansible.builtin.password', tt_secrets_dir ~ '/portal_secret chars=ascii_letters,digits length=64') }}"
+pihpc_secrets_dir: "{{ playbook_dir }}/secrets"
+pihpc_ldap_admin_password: "{{ lookup('ansible.builtin.password', pihpc_secrets_dir ~ '/ldap_admin chars=ascii_letters,digits length=32') }}"
+pihpc_slurmdb_password: "{{ lookup('ansible.builtin.password', pihpc_secrets_dir ~ '/slurmdb chars=ascii_letters,digits length=32') }}"
+pihpc_portal_secret: "{{ lookup('ansible.builtin.password', pihpc_secrets_dir ~ '/portal_secret chars=ascii_letters,digits length=64') }}"

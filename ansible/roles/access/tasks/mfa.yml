@@ -2,9 +2,9 @@
 # Password logins on login nodes need the LDAP password AND a TOTP code
 # (users enroll in the portal, as with NERSC's Iris). sshproxy certificates
 # are only issued after the same two factors, so certificate logins skip PAM auth.
-- name: OATH secrets file (managed by tt-admin)
+- name: OATH secrets file (managed by pihpc-admin)
   ansible.builtin.file:
-    path: /etc/tinytitan/users.oath
+    path: /etc/pihpc/users.oath
     state: touch
     mode: "0600"
     access_time: preserve

@@ -1,39 +1,39 @@
 {
-  "cluster_name": {{ tt_cluster_name | to_json }},
-  "domain": {{ tt_domain | to_json }},
+  "cluster_name": {{ pihpc_cluster_name | to_json }},
+  "domain": {{ pihpc_domain | to_json }},
   "nodes": [
 {% for host in groups['all'] %}
-    {"name": {{ host | to_json }}, "ip": {{ hostvars[host].tt_ip | to_json }},
+    {"name": {{ host | to_json }}, "ip": {{ hostvars[host].pihpc_ip | to_json }},
      "roles": {{ (['head', 'login', 'vis', 'compute'] | select('in', hostvars[host].group_names) | list) | to_json }}}{{ ',' if not loop.last }}
 {% endfor %}
   ],
   "ldap": {
     "uri": "ldap://ldap",
-    "base_dn": {{ tt_ldap_base_dn | to_json }},
-    "admin_dn": {{ tt_ldap_admin_dn | to_json }},
+    "base_dn": {{ pihpc_ldap_base_dn | to_json }},
+    "admin_dn": {{ pihpc_ldap_admin_dn | to_json }},
     "users_ou": "ou=people",
     "groups_ou": "ou=groups",
-    "ca_cert": "/etc/tinytitan/ca.crt"
+    "ca_cert": "/etc/pihpc/ca.crt"
   },
-  "uid_min": {{ tt_uid_min }},
-  "project_gid_min": {{ tt_project_gid_min }},
-  "admin_group": {{ tt_admin_group | to_json }},
-  "portal_user": "ttportal",
-  "mfa_issuer": {{ tt_cluster_name | to_json }},
+  "uid_min": {{ pihpc_uid_min }},
+  "project_gid_min": {{ pihpc_project_gid_min }},
+  "admin_group": {{ pihpc_admin_group | to_json }},
+  "portal_user": "pihpc_portal",
+  "mfa_issuer": {{ pihpc_cluster_name | to_json }},
   "password_min_length": 10,
   "paths": {
-    "homes": {{ tt_path_homes | to_json }},
-    "scratch": {{ tt_path_scratch | to_json }},
-    "cfs": {{ tt_path_cfs | to_json }},
-    "software": {{ tt_path_software | to_json }}
+    "homes": {{ pihpc_path_homes | to_json }},
+    "scratch": {{ pihpc_path_scratch | to_json }},
+    "cfs": {{ pihpc_path_cfs | to_json }},
+    "software": {{ pihpc_path_software | to_json }}
   },
-  "node_exporter_port": {{ tt_node_exporter_port }},
-  "oath_file": "/etc/tinytitan/users.oath",
-  "ssh_user_ca_key": "/etc/tinytitan/ssh/user_ca",
+  "node_exporter_port": {{ pihpc_node_exporter_port }},
+  "oath_file": "/etc/pihpc/users.oath",
+  "ssh_user_ca_key": "/etc/pihpc/ssh/user_ca",
   "ssh_cert_validity": "+24h",
   "slurm": {
-    "accounting": {{ tt_slurm_accounting | to_json }},
-    "user_qos": {{ tt_slurm_user_qos | to_json }},
-    "default_qos": {{ tt_slurm_default_qos | to_json }}
+    "accounting": {{ pihpc_slurm_accounting | to_json }},
+    "user_qos": {{ pihpc_slurm_user_qos | to_json }},
+    "default_qos": {{ pihpc_slurm_default_qos | to_json }}
   }
 }

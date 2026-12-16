@@ -3,7 +3,7 @@
   ansible.builtin.apt:
     name: unattended-upgrades
     state: present
-  when: tt_network_mode != 'isolated'
+  when: pihpc_network_mode != 'isolated'
 
 - name: Enable unattended upgrades
   ansible.builtin.copy:
@@ -12,4 +12,4 @@
     content: |
       APT::Periodic::Update-Package-Lists "1";
       APT::Periodic::Unattended-Upgrade "1";
-  when: tt_network_mode != 'isolated'
+  when: pihpc_network_mode != 'isolated'

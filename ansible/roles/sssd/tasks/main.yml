@@ -9,10 +9,10 @@
     dest: /etc/ldap/ldap.conf
     mode: "0644"
     content: |
-      # Managed by Ansible (Tiny Titan)
-      BASE    {{ tt_ldap_base_dn }}
-      URI     ldap://ldap.{{ tt_domain }}
-      TLS_CACERT /etc/tinytitan/ca.crt
+      # Managed by Ansible (PiHPC)
+      BASE    {{ pihpc_ldap_base_dn }}
+      URI     ldap://ldap.{{ pihpc_domain }}
+      TLS_CACERT /etc/pihpc/ca.crt
       TLS_REQCERT demand
 
 - name: sssd.conf

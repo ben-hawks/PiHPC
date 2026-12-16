@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-# Managed by Ansible (Tiny Titan): when the kiosk is not running (someone chose
+# Managed by Ansible (PiHPC): when the kiosk is not running (someone chose
 # "terminal" in the demo menu), pressing Guide or Start on a gamepad brings it back.
 import select
 import subprocess
@@ -11,7 +11,7 @@ WAKE_BUTTONS = {evdev.ecodes.BTN_MODE, evdev.ecodes.BTN_START}
 
 
 def kiosk_active():
-    return subprocess.run(["systemctl", "is-active", "--quiet", "tt-kiosk"]).returncode == 0
+    return subprocess.run(["systemctl", "is-active", "--quiet", "pihpc-kiosk"]).returncode == 0
 
 
 def gamepads():
@@ -46,7 +46,7 @@ def main():
             for ev in events:
                 if ev.type == evdev.ecodes.EV_KEY and ev.value == 1 and ev.code in WAKE_BUTTONS:
                     if not kiosk_active():
-                        subprocess.run(["systemctl", "start", "tt-kiosk"])
+                        subprocess.run(["systemctl", "start", "pihpc-kiosk"])
 
 
 if __name__ == "__main__":

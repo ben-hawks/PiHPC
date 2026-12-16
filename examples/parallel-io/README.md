@@ -6,7 +6,7 @@
 
 Simulations must save their results, and on a supercomputer that means many ranks
 writing at once to a shared parallel filesystem. Perlmutter uses Lustre for
-`$SCRATCH`; Tiny Titan uses NFS from the head node, with the same paths. There are
+`$SCRATCH`; PiHPC uses NFS from the head node, with the same paths. There are
 three common approaches:
 
 | method | files | pros | cons |

@@ -1,5 +1,5 @@
 /*
- * hello.c - the "first job" on Tiny Titan.
+ * hello.c - the "first job" on PiHPC.
  *
  * Every MPI rank reports where it is running (node, CPU core), then the
  * ranks do two classic communication patterns:
@@ -7,7 +7,7 @@
  *   2. a collective: MPI_Allreduce sums the rank numbers on every rank
  * Both results are checked against the value we can compute by hand.
  *
- * Written for Tiny Titan. License: MIT (see ../LICENSE-EXAMPLES).
+ * Written for PiHPC. License: MIT (see ../LICENSE-EXAMPLES).
  */
 #define _GNU_SOURCE
 #include <mpi.h>

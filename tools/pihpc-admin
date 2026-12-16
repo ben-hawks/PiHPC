@@ -1,8 +1,8 @@
 #!/usr/bin/python3 -I
-"""tt-admin -- Tiny Titan privileged account/job helper (runs as root).
+"""pihpc-admin -- PiHPC privileged account/job helper (runs as root).
 
 Usage:
-    tt-admin <subcommand> [--caller USER] [--json-args JSON | --json-args -]
+    pihpc-admin <subcommand> [--caller USER] [--json-args JSON | --json-args -]
 
 Prints exactly one JSON object on stdout. Exit status 0 on success; non-zero
 with {"error": "..."} on failure (2 = invalid arguments, 3 = permission
@@ -45,13 +45,13 @@ import tempfile
 import time
 import urllib.parse
 
-CLUSTER_JSON = "/etc/tinytitan/cluster.json"
-LDAP_SECRET = "/etc/tinytitan/ldap-admin.secret"
-AUDIT_LOG = "/var/log/tinytitan/audit.log"
-STATE_DIR = "/var/lib/tinytitan"
-LOCK_FILE = "/run/lock/tinytitan-admin.lock"
+CLUSTER_JSON = "/etc/pihpc/cluster.json"
+LDAP_SECRET = "/etc/pihpc/ldap-admin.secret"
+AUDIT_LOG = "/var/log/pihpc/audit.log"
+STATE_DIR = "/var/lib/pihpc"
+LOCK_FILE = "/run/lock/pihpc-admin.lock"
 SKEL = "/etc/skel"
-DEFAULT_PORTAL_USER = "ttportal"
+DEFAULT_PORTAL_USER = "pihpc_portal"
 
 PATH_ENV = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
@@ -350,24 +350,24 @@ def load_config(path=CLUSTER_JSON):
     cfg.setdefault("project_gid_min", 60000)
     cfg.setdefault("uid_max", cfg["project_gid_min"] - 1)
     cfg.setdefault("gid_max", 99999)
-    cfg.setdefault("admin_group", "ttadmin")
+    cfg.setdefault("admin_group", "pihpc_admins")
     cfg.setdefault("portal_user", DEFAULT_PORTAL_USER)
-    cfg.setdefault("oath_file", "/etc/tinytitan/users.oath")
-    cfg.setdefault("ssh_user_ca_key", "/etc/tinytitan/ssh/user_ca")
+    cfg.setdefault("oath_file", "/etc/pihpc/users.oath")
+    cfg.setdefault("ssh_user_ca_key", "/etc/pihpc/ssh/user_ca")
     cfg.setdefault("ssh_cert_validity", "+24h")
     cfg.setdefault("slurm", {}).setdefault("accounting", True)
     cfg.setdefault("password_min_length", 10)
-    cfg.setdefault("mfa_issuer", "TinyTitan")
+    cfg.setdefault("mfa_issuer", "PiHPC")
     cfg.setdefault("paths", {})
     for k, v in (("homes", "/global/homes"), ("scratch", "/pscratch/sd"), ("cfs", "/global/cfs/cdirs")):
         cfg["paths"].setdefault(k, v)
     ldap = cfg.setdefault("ldap", {})
     ldap.setdefault("uri", "ldap://ldap")
-    ldap.setdefault("base_dn", "dc=tinytitan,dc=local")
+    ldap.setdefault("base_dn", "dc=pihpc,dc=local")
     ldap.setdefault("admin_dn", "cn=admin," + ldap["base_dn"])
     ldap.setdefault("users_ou", "ou=people")
     ldap.setdefault("groups_ou", "ou=groups")
-    ldap.setdefault("ca_cert", "/etc/tinytitan/ca.crt")
+    ldap.setdefault("ca_cert", "/etc/pihpc/ca.crt")
     return cfg
 
 
@@ -407,7 +407,7 @@ def run(cmd, check=True, input_text=None, timeout=60):
 def atomic_write(path, data, mode=0o600, uid=0, gid=0):
     d = os.path.dirname(path)
     os.makedirs(d, mode=0o755, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=d, prefix=".tt-admin-")
+    fd, tmp = tempfile.mkstemp(dir=d, prefix=".pihpc-admin-")
     try:
         os.fchmod(fd, mode)
         os.fchown(fd, uid, gid)
@@ -1010,7 +1010,7 @@ def cmd_group_add(ctx, a, project=False):
         if accounting(ctx):
             sacctmgr(ctx, "add", "account", name, "parent=root",
                      "Description=" + (a.get("description") or name)[:100],
-                     "Organization=" + cfg.get("cluster_name", "tinytitan"))
+                     "Organization=" + cfg.get("cluster_name", "pihpc"))
         cfs = os.path.join(cfg["paths"]["cfs"], name)
         if not os.path.isdir(cfg["paths"]["cfs"]):
             os.makedirs(cfg["paths"]["cfs"], mode=0o755, exist_ok=True)
@@ -1179,8 +1179,8 @@ def cmd_ssh_sign(ctx, a):
         raise Fail("SSH user CA key not found")
     serial = int(time.time() * 1000)
     validity = cfg["ssh_cert_validity"]
-    key_id = "%s@%s" % (user, cfg.get("cluster_name", "tinytitan"))
-    tmp = tempfile.mkdtemp(prefix="tt-sign-")
+    key_id = "%s@%s" % (user, cfg.get("cluster_name", "pihpc"))
+    tmp = tempfile.mkdtemp(prefix="pihpc-sign-")
     try:
         pub = os.path.join(tmp, "user.pub")
         with open(pub, "w") as fh:
@@ -1341,7 +1341,7 @@ def audit(ctx_caller, sudo_user, sub, args, ok, error=None, result=None):
         pass
     try:
         import syslog
-        syslog.openlog("tt-admin", 0, syslog.LOG_AUTHPRIV)
+        syslog.openlog("pihpc-admin", 0, syslog.LOG_AUTHPRIV)
         syslog.syslog(syslog.LOG_NOTICE if ok else syslog.LOG_WARNING, line)
     except Exception:
         pass
@@ -1353,7 +1353,7 @@ def audit(ctx_caller, sudo_user, sub, args, ok, error=None, result=None):
 
 def parse_argv(argv):
     if not argv or argv[0] in ("-h", "--help"):
-        raise Invalid("usage: tt-admin <subcommand> [--caller USER] [--json-args JSON|-]; "
+        raise Invalid("usage: pihpc-admin <subcommand> [--caller USER] [--json-args JSON|-]; "
                       "subcommands: " + ", ".join(sorted(SPEC)))
     sub = argv[0]
     if sub not in SPEC:
@@ -1394,7 +1394,7 @@ def main(argv):
     sub, caller, args, sudo_user = None, None, {}, os.environ.get("SUDO_USER")
     try:
         if os.geteuid() != 0:
-            raise Denied("tt-admin must run as root (via sudo)")
+            raise Denied("pihpc-admin must run as root (via sudo)")
         os.umask(0o077)
         sub, arg_caller, raw = parse_argv(argv)
         if raw == "-":

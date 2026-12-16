@@ -22,7 +22,7 @@ and written as PGM images.
 ## Run it interactively (the point of this example)
 
 On Perlmutter you use `salloc` to get nodes for an interactive session and then
-experiment with `srun`. Tiny Titan works the same way:
+experiment with `srun`. PiHPC works the same way:
 
 ```bash
 cp -r /global/common/software/examples/image-filter $SCRATCH/ && cd $SCRATCH/image-filter

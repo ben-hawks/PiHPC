@@ -12,7 +12,7 @@
  *
  * usage: pio <directory> [MiB_per_rank] [repeats]
  * Build without HDF5: make NOHDF5=1
- * Written for Tiny Titan. License: MIT (see ../LICENSE-EXAMPLES).
+ * Written for PiHPC. License: MIT (see ../LICENSE-EXAMPLES).
  */
 #include <errno.h>
 #include <fcntl.h>

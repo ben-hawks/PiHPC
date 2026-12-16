@@ -21,7 +21,7 @@
 
 - name: Enable snapshot timer
   ansible.builtin.systemd:
-    name: tt-home-snapshot.timer
+    name: pihpc-home-snapshot.timer
     enabled: true
     state: started
     daemon_reload: true

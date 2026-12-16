@@ -1,40 +1,40 @@
-# Managed by Ansible (Tiny Titan): DNS for the cluster (names come from /etc/hosts)
-listen-address=127.0.0.1,{{ tt_head_ip }}
+# Managed by Ansible (PiHPC): DNS for the cluster (names come from /etc/hosts)
+listen-address=127.0.0.1,{{ pihpc_head_ip }}
 bind-interfaces
 domain-needed
 bogus-priv
 expand-hosts
-domain={{ tt_domain }}
-local=/{{ tt_domain }}/
-{% if tt_network_mode == 'isolated' %}
+domain={{ pihpc_domain }}
+local=/{{ pihpc_domain }}/
+{% if pihpc_network_mode == 'isolated' %}
 # isolated network: never forward queries
 no-resolv
 {% else %}
 no-resolv
-{% for s in tt_upstream_dns %}
+{% for s in pihpc_upstream_dns %}
 server={{ s }}
 {% endfor %}
 {% endif %}
-{% if tt_head_dhcp %}
+{% if pihpc_head_dhcp %}
 # Provisioning DHCP, as a cluster head would serve it: every inventory host
 # gets its reserved address by hostname (set in Raspberry Pi Imager), so
-# freshly flashed nodes are reachable at tt_ip before Ansible configures them.
+# freshly flashed nodes are reachable at pihpc_ip before Ansible configures them.
 # Unknown machines get a short lease from the pool and nothing else.
-interface={{ tt_cluster_iface }}
+interface={{ pihpc_cluster_iface }}
 dhcp-authoritative
-dhcp-range={{ tt_dhcp_pool }},1h
-{% for host in groups['all'] if host != tt_head %}
-dhcp-host={{ host }},{{ hostvars[host].tt_ip }},infinite
+dhcp-range={{ pihpc_dhcp_pool }},1h
+{% for host in groups['all'] if host != pihpc_head %}
+dhcp-host={{ host }},{{ hostvars[host].pihpc_ip }},infinite
 {% endfor %}
-dhcp-option=option:dns-server,{{ tt_head_ip }}
-dhcp-option=option:ntp-server,{{ tt_head_ip }}
-dhcp-option=option:domain-search,{{ tt_domain }}
-{% if tt_network_mode == 'gateway' %}
-dhcp-option=option:router,{{ tt_head_ip }}
+dhcp-option=option:dns-server,{{ pihpc_head_ip }}
+dhcp-option=option:ntp-server,{{ pihpc_head_ip }}
+dhcp-option=option:domain-search,{{ pihpc_domain }}
+{% if pihpc_network_mode == 'gateway' %}
+dhcp-option=option:router,{{ pihpc_head_ip }}
 {% else %}
 dhcp-option=option:router
 {% endif %}
 {% else %}
 # No DHCP here: addresses are static (see inventory)
-no-dhcp-interface={{ tt_cluster_iface }}
+no-dhcp-interface={{ pihpc_cluster_iface }}
 {% endif %}

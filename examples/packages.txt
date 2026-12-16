@@ -1,4 +1,4 @@
-# Debian packages needed by the Tiny Titan example catalogue (examples/).
+# Debian packages needed by the PiHPC example catalogue (examples/).
 # One package per line; text after '#' is a comment. Feeds the offline apt-repo staging
 # step (stage.yml); install on login + compute nodes (apt pulls in dependencies).
 # Verified (2026-12) in bookworm AND trixie for arm64 on packages.debian.org (= Raspberry Pi OS

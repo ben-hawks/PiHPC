@@ -10,7 +10,7 @@
  * NOT official STREAM results.
  *
  * usage: stream [elements_per_array] [repetitions]
- * Written for Tiny Titan. License: MIT (see ../LICENSE-EXAMPLES).
+ * Written for PiHPC. License: MIT (see ../LICENSE-EXAMPLES).
  */
 #include <float.h>
 #include <math.h>

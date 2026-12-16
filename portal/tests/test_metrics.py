@@ -10,8 +10,8 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
-from ttportal import metrics as m  # noqa: E402
-from ttportal import qr  # noqa: E402
+from pihpc_portal import metrics as m  # noqa: E402
+from pihpc_portal import qr  # noqa: E402
 
 FIX = os.path.join(HERE, "fixtures")
 
@@ -62,10 +62,10 @@ class Parse(unittest.TestCase):
         self.assertIsNone(m.temperature({}))
 
     def test_throttle_bits(self):
-        self.assertEqual(m.throttled(m.parse_prometheus("tinytitan_throttled 0\n")), (False, ""))
-        self.assertEqual(m.throttled(m.parse_prometheus("tinytitan_throttled 262144\n")),
+        self.assertEqual(m.throttled(m.parse_prometheus("pihpc_throttled 0\n")), (False, ""))
+        self.assertEqual(m.throttled(m.parse_prometheus("pihpc_throttled 262144\n")),
                          (False, "throttled since boot"))
-        flag, desc = m.throttled(m.parse_prometheus("tinytitan_throttled 8\n"))
+        flag, desc = m.throttled(m.parse_prometheus("pihpc_throttled 8\n"))
         self.assertTrue(flag)
         self.assertEqual(desc, "soft-temp-limit")
 
@@ -90,8 +90,8 @@ class Parse(unittest.TestCase):
 class QrCode(unittest.TestCase):
     def test_version_selection(self):
         self.assertEqual(qr.QrCode("A", "M").version, 1)
-        uri = ("otpauth://totp/TinyTitan%3Aalice?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
-               "&issuer=TinyTitan&algorithm=SHA1&digits=6&period=30")
+        uri = ("otpauth://totp/PiHPC%3Aalice?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
+               "&issuer=PiHPC&algorithm=SHA1&digits=6&period=30")
         code = qr.QrCode(uri, "M")
         self.assertEqual(code.size, code.version * 4 + 17)
         self.assertIn("<svg", code.to_svg())
@@ -108,7 +108,7 @@ class QrCode(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("zbarimg"), "zbarimg (zbar-tools) not installed")
     def test_decodes_with_zbar(self):
-        for text in ("otpauth://totp/TinyTitan:bob?secret=ABCDEFGHIJKLMNOP&issuer=TinyTitan", "x" * 300):
+        for text in ("otpauth://totp/PiHPC:bob?secret=ABCDEFGHIJKLMNOP&issuer=PiHPC", "x" * 300):
             code = qr.QrCode(text, "M")
             scale, border = 4, 4
             dim = (code.size + 2 * border) * scale

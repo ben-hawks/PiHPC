@@ -13,7 +13,7 @@
  * stars, with OpenMP threads splitting that loop.
  *
  * usage: nbody [N] [steps] [dt] [snapshot.csv]     (defaults 2048 200 0.01 -)
- * Written for Tiny Titan. License: MIT (see ../LICENSE-EXAMPLES).
+ * Written for PiHPC. License: MIT (see ../LICENSE-EXAMPLES).
  */
 #include <math.h>
 #include <mpi.h>

@@ -1,5 +1,5 @@
 #!/bin/bash
-# hello.sbatch - your first Tiny Titan batch job.
+# hello.sbatch - your first PiHPC batch job.
 #   make            # build on the login node
 #   sbatch hello.sbatch
 #SBATCH -J hello-mpi
@@ -18,5 +18,5 @@ module load openmpi
 [ -x ./hello ] || make
 
 echo "Job $SLURM_JOB_ID on nodes: $SLURM_JOB_NODELIST"
-# srun is the MPI launcher on Tiny Titan (as on Perlmutter) - never mpirun.
+# srun is the MPI launcher on PiHPC (as on Perlmutter) - never mpirun.
 srun --cpu-bind=cores ./hello

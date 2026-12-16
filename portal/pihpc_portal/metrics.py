@@ -21,7 +21,7 @@ WANTED = (
     "node_filesystem_avail_bytes",
     "node_boot_time_seconds",
     "node_hwmon_in_lcrit_alarm_volts",
-    "tinytitan_throttled",
+    "pihpc_throttled",
     "node_cpu_scaling_frequency_hertz",
 )
 
@@ -111,11 +111,11 @@ def temperature(samples):
 def throttled(samples):
     """Raspberry Pi throttling/under-voltage.
 
-    ``tinytitan_throttled`` is a textfile-collector metric holding the
+    ``pihpc_throttled`` is a textfile-collector metric holding the
     ``vcgencmd get_throttled`` bitmask; ``node_hwmon_in_lcrit_alarm_volts`` is
     the kernel's rpi_volt under-voltage alarm. Returns (flag_now, description).
     """
-    mask = _single(samples, "tinytitan_throttled")
+    mask = _single(samples, "pihpc_throttled")
     notes = []
     now = False
     if mask is not None:

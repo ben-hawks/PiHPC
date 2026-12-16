@@ -1,15 +1,15 @@
-# Managed by Ansible (Tiny Titan)
+# Managed by Ansible (PiHPC)
 [Unit]
-Description=Tiny Titan demo kiosk (SPH / PiBrot via Slurm)
+Description=PiHPC demo kiosk (SPH / PiBrot via Slurm)
 After=network-online.target slurmd.service sssd.service remote-fs.target
 Wants=network-online.target
 
 [Service]
-User={{ tt_demo_user }}
+User={{ pihpc_demo_user }}
 WorkingDirectory=/tmp
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
 ExecStartPre=/bin/sh -c 'until sinfo -h >/dev/null 2>&1; do sleep 5; done'
-ExecStart=/usr/local/bin/tt-kiosk sph
+ExecStart=/usr/local/bin/pihpc-kiosk sph
 Restart=on-failure
 RestartSec=30
 

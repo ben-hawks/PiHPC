@@ -8,7 +8,7 @@
  * usage: pi strong <total_samples>     (work fixed in total  -> strong scaling)
  *        pi weak   <samples_per_rank>  (work fixed per rank  -> weak scaling)
  *
- * Written for Tiny Titan. License: MIT (see ../LICENSE-EXAMPLES).
+ * Written for PiHPC. License: MIT (see ../LICENSE-EXAMPLES).
  */
 #include <math.h>
 #include <mpi.h>

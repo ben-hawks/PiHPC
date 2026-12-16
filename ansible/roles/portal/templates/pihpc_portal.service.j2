@@ -1,17 +1,17 @@
-# Managed by Ansible (Tiny Titan)
+# Managed by Ansible (PiHPC)
 [Unit]
-Description=Tiny Titan web portal
+Description=PiHPC web portal
 After=network-online.target slapd.service slurmctld.service sssd.service
 Wants=network-online.target
 
 [Service]
 Type=simple
-User=ttportal
-Group=ttportal
-Environment=PYTHONPATH={{ tt_portal_lib }}
+User=pihpc_portal
+Group=pihpc_portal
+Environment=PYTHONPATH={{ pihpc_portal_lib }}
 Environment=PYTHONDONTWRITEBYTECODE=1
-Environment=TTPORTAL_CONFIG=/etc/tinytitan/portal.ini
-ExecStart=/usr/bin/python3 -m ttportal
+Environment=PIHPC_PORTAL_CONFIG=/etc/pihpc/portal.ini
+ExecStart=/usr/bin/python3 -m pihpc_portal
 Restart=on-failure
 RestartSec=5
 MemoryMax=200M
@@ -22,7 +22,7 @@ ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectControlGroups=yes
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
-# No NoNewPrivileges/ProtectSystem/ProtectHome/RestrictSUIDSGID: tt-admin runs
+# No NoNewPrivileges/ProtectSystem/ProtectHome/RestrictSUIDSGID: pihpc-admin runs
 # through setuid sudo inside this unit and writes /etc, /var and the NFS exports.
 
 [Install]

@@ -1,9 +1,9 @@
-# Managed by Ansible (Tiny Titan): sshd on compute nodes
+# Managed by Ansible (PiHPC): sshd on compute nodes
 @include common-auth
 account    required     pam_nologin.so
 @include common-account
 # admins bypass; everyone else needs a running job on this node
-account    sufficient   pam_access.so accessfile=/etc/security/access-tinytitan.conf
+account    sufficient   pam_access.so accessfile=/etc/security/access-pihpc.conf
 account    required     pam_slurm_adopt.so action_no_jobs=deny
 session    required     pam_loginuid.so
 session    optional     pam_keyinit.so force revoke

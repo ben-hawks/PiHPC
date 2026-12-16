@@ -1,9 +1,9 @@
 ---
-tt_mpi_packages: [openmpi-bin, libopenmpi-dev, mpich, libmpich-dev]
-tt_dev_packages: [build-essential, gfortran, make, pkg-config, python3-dev]
+pihpc_mpi_packages: [openmpi-bin, libopenmpi-dev, mpich, libmpich-dev]
+pihpc_dev_packages: [build-essential, gfortran, make, pkg-config, python3-dev]
 # What SPH/PiBrot need to build (head) and to run (vis)
-tt_demo_build_packages: [libgbm-dev, libdrm-dev, libegl-dev, libgles-dev, libglfw3-dev, libfreetype-dev]
-tt_demo_runtime_packages: [libgbm1, libdrm2, libegl1, libgles2, libfreetype6]
-tt_examples_dir: "{{ playbook_dir }}/../examples"
-tt_modulefiles: "{{ tt_path_software }}/modulefiles"
-tt_demo_apps: [SPH, PiBrot]
+pihpc_demo_build_packages: [libgbm-dev, libdrm-dev, libegl-dev, libgles-dev, libglfw3-dev, libfreetype-dev]
+pihpc_demo_runtime_packages: [libgbm1, libdrm2, libegl1, libgles2, libfreetype6]
+pihpc_examples_dir: "{{ playbook_dir }}/../examples"
+pihpc_modulefiles: "{{ pihpc_path_software }}/modulefiles"
+pihpc_demo_apps: [SPH, PiBrot]

@@ -68,6 +68,6 @@ node_memory_MemTotal_bytes 1.6868507648e+10
 node_network_receive_bytes_total{device="eth0"} 5.52381991e+08
 node_network_receive_bytes_total{device="ifb0"} 0
 node_network_receive_bytes_total{device="ifb1"} 0
-# HELP tinytitan_throttled vcgencmd get_throttled bitmask
-# TYPE tinytitan_throttled gauge
-tinytitan_throttled 0
+# HELP pihpc_throttled vcgencmd get_throttled bitmask
+# TYPE pihpc_throttled gauge
+pihpc_throttled 0

@@ -1,7 +1,7 @@
 ---
 # OpenLDAP on the head node: the cluster's single source of users and groups.
 - name: OpenLDAP server
-  when: inventory_hostname == tt_head
+  when: inventory_hostname == pihpc_head
   block:
     - name: Preseed slapd (domain, organisation, admin password)
       ansible.builtin.debconf:
@@ -10,10 +10,10 @@
         value: "{{ item.v }}"
         vtype: "{{ item.t }}"
       loop:
-        - {q: slapd/domain, v: "{{ tt_domain }}", t: string}
-        - {q: shared/organization, v: "{{ tt_cluster_name }}", t: string}
-        - {q: slapd/password1, v: "{{ tt_ldap_admin_password }}", t: password}
-        - {q: slapd/password2, v: "{{ tt_ldap_admin_password }}", t: password}
+        - {q: slapd/domain, v: "{{ pihpc_domain }}", t: string}
+        - {q: shared/organization, v: "{{ pihpc_cluster_name }}", t: string}
+        - {q: slapd/password1, v: "{{ pihpc_ldap_admin_password }}", t: password}
+        - {q: slapd/password2, v: "{{ pihpc_ldap_admin_password }}", t: password}
         - {q: slapd/no_configuration, v: "false", t: boolean}
       no_log: true
 
@@ -22,10 +22,10 @@
         name: [slapd, ldap-utils, python3-ldap]
         state: present
 
-    - name: The admin password is available to tt-admin (root only)
+    - name: The admin password is available to pihpc-admin (root only)
       ansible.builtin.copy:
-        dest: /etc/tinytitan/ldap-admin.secret
-        content: "{{ tt_ldap_admin_password }}"
+        dest: /etc/pihpc/ldap-admin.secret
+        content: "{{ pihpc_ldap_admin_password }}"
         mode: "0600"
       no_log: true
 
@@ -39,7 +39,7 @@
 
     - name: TLS key and certificates for slapd
       ansible.builtin.copy:
-        src: "/etc/tinytitan/pki/{{ item.src }}"
+        src: "/etc/pihpc/pki/{{ item.src }}"
         dest: "/etc/ldap/tls/{{ item.dest }}"
         remote_src: true
         owner: root
@@ -100,19 +100,19 @@
           olcAccess:
             - >-
               {0}to attrs=userPassword
-              by dn.exact="{{ tt_ldap_admin_dn }}" write
+              by dn.exact="{{ pihpc_ldap_admin_dn }}" write
               by self =xw
               by anonymous auth
               by * none
             - >-
               {1}to attrs=shadowLastChange
-              by dn.exact="{{ tt_ldap_admin_dn }}" write
+              by dn.exact="{{ pihpc_ldap_admin_dn }}" write
               by self write
               by * read
             - >-
               {2}to *
               by dn.exact="gidNumber=0+uidNumber=0,cn=peercred,cn=external,cn=auth" manage
-              by dn.exact="{{ tt_ldap_admin_dn }}" write
+              by dn.exact="{{ pihpc_ldap_admin_dn }}" write
               by * read
         ordered: true
         state: exact
@@ -124,12 +124,12 @@
         objectClass: "{{ item.oc }}"
         attributes: "{{ item.attrs }}"
         server_uri: ldapi:///
-        bind_dn: "{{ tt_ldap_admin_dn }}"
-        bind_pw: "{{ tt_ldap_admin_password }}"
+        bind_dn: "{{ pihpc_ldap_admin_dn }}"
+        bind_pw: "{{ pihpc_ldap_admin_password }}"
       loop:
-        - {dn: "ou=people,{{ tt_ldap_base_dn }}", oc: [organizationalUnit], attrs: {ou: people}}
-        - {dn: "ou=groups,{{ tt_ldap_base_dn }}", oc: [organizationalUnit], attrs: {ou: groups}}
-        - dn: "cn={{ tt_admin_group }},ou=groups,{{ tt_ldap_base_dn }}"
+        - {dn: "ou=people,{{ pihpc_ldap_base_dn }}", oc: [organizationalUnit], attrs: {ou: people}}
+        - {dn: "ou=groups,{{ pihpc_ldap_base_dn }}", oc: [organizationalUnit], attrs: {ou: groups}}
+        - dn: "cn={{ pihpc_admin_group }},ou=groups,{{ pihpc_ldap_base_dn }}"
           oc: [posixGroup]
-          attrs: {cn: "{{ tt_admin_group }}", gidNumber: "{{ tt_admin_group_gid }}", description: "Cluster administrators"}
+          attrs: {cn: "{{ pihpc_admin_group }}", gidNumber: "{{ pihpc_admin_group_gid }}", description: "Cluster administrators"}
       no_log: true

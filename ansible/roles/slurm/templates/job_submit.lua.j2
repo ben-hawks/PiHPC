@@ -1,13 +1,13 @@
 --[[
-  Managed by Ansible (Tiny Titan): job submission policy, modelled on NERSC Perlmutter.
+  Managed by Ansible (PiHPC): job submission policy, modelled on NERSC Perlmutter.
 
   * Every job must request a node type with -C (cpu or vis); we map it to a partition.
-  * The QOS (-q) defaults to {{ tt_slurm_default_qos }}.
+  * The QOS (-q) defaults to {{ pihpc_slurm_default_qos }}.
   * Jobs get whole nodes (exclusive) unless they use the "shared" QOS.
   * The "interactive" QOS is only for salloc / srun, not batch scripts.
 ]]
 
-local DEFAULT_QOS = "{{ tt_slurm_default_qos }}"
+local DEFAULT_QOS = "{{ pihpc_slurm_default_qos }}"
 local CONSTRAINT_PARTITION = { cpu = "cpu", vis = "vis" }
 
 local function reject(msg)
@@ -65,5 +65,5 @@ function slurm_job_modify(job_desc, job_rec, part_list, modify_uid)
    return slurm.SUCCESS
 end
 
-slurm.log_info("Tiny Titan job_submit.lua loaded")
+slurm.log_info("PiHPC job_submit.lua loaded")
 return slurm.SUCCESS

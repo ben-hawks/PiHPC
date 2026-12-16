@@ -21,7 +21,7 @@
     - name: Internal DNS
       ansible.builtin.template:
         src: dnsmasq.conf.j2
-        dest: /etc/dnsmasq.d/tinytitan.conf
+        dest: /etc/dnsmasq.d/pihpc.conf
         mode: "0644"
       notify: Restart dnsmasq
 
@@ -34,7 +34,7 @@
 
     - name: Rotate remote logs
       ansible.builtin.copy:
-        dest: /etc/logrotate.d/tinytitan-remote
+        dest: /etc/logrotate.d/pihpc-remote
         mode: "0644"
         content: |
           /var/log/remote/*/*.log {
@@ -52,14 +52,14 @@
     - name: nginx base site (offline repo; the portal role adds the portal)
       ansible.builtin.template:
         src: nginx-repo.conf.j2
-        dest: /etc/nginx/sites-available/tinytitan-repo
+        dest: /etc/nginx/sites-available/pihpc-repo
         mode: "0644"
       notify: Reload nginx
 
     - name: Enable repo site
       ansible.builtin.file:
-        src: /etc/nginx/sites-available/tinytitan-repo
-        dest: /etc/nginx/sites-enabled/tinytitan-repo
+        src: /etc/nginx/sites-available/pihpc-repo
+        dest: /etc/nginx/sites-enabled/pihpc-repo
         state: link
       notify: Reload nginx
 
@@ -71,7 +71,7 @@
 
     - name: Home directory snapshots
       ansible.builtin.import_tasks: snapshots.yml
-      when: tt_home_snapshot | bool
+      when: pihpc_home_snapshot | bool
 
     - name: Services running
       ansible.builtin.systemd:

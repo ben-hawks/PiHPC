@@ -1,18 +1,18 @@
 ---
-# Files in $SCRATCH not accessed for tt_scratch_purge_days are deleted, as on
+# Files in $SCRATCH not accessed for pihpc_scratch_purge_days are deleted, as on
 # Perlmutter. Users are told in the MOTD and the portal.
 - name: Purge script
   ansible.builtin.copy:
-    dest: /usr/local/sbin/tt-scratch-purge
+    dest: /usr/local/sbin/pihpc-scratch-purge
     mode: "0755"
     content: |
       #!/bin/bash
-      # Managed by Ansible (Tiny Titan): purge old files from $SCRATCH
+      # Managed by Ansible (PiHPC): purge old files from $SCRATCH
       set -euo pipefail
-      days={{ tt_scratch_purge_days }}
-      find {{ tt_path_scratch }} -mindepth 3 -xdev -type f -atime +"$days" -mtime +"$days" \
-          -print -delete | logger -t tt-scratch-purge
-      find {{ tt_path_scratch }} -mindepth 3 -xdev -type d -empty -mtime +"$days" -delete
+      days={{ pihpc_scratch_purge_days }}
+      find {{ pihpc_path_scratch }} -mindepth 3 -xdev -type f -atime +"$days" -mtime +"$days" \
+          -print -delete | logger -t pihpc-scratch-purge
+      find {{ pihpc_path_scratch }} -mindepth 3 -xdev -type d -empty -mtime +"$days" -delete
 
 - name: Purge timer
   ansible.builtin.copy:
@@ -20,16 +20,16 @@
     mode: "0644"
     content: "{{ item.content }}"
   loop:
-    - name: tt-scratch-purge.service
+    - name: pihpc-scratch-purge.service
       content: |
         [Unit]
-        Description=Tiny Titan scratch purge
+        Description=PiHPC scratch purge
         [Service]
         Type=oneshot
         Nice=19
         IOSchedulingClass=idle
-        ExecStart=/usr/local/sbin/tt-scratch-purge
-    - name: tt-scratch-purge.timer
+        ExecStart=/usr/local/sbin/pihpc-scratch-purge
+    - name: pihpc-scratch-purge.timer
       content: |
         [Unit]
         Description=Daily scratch purge

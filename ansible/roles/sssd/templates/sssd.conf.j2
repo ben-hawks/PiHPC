@@ -1,29 +1,29 @@
-# Managed by Ansible (Tiny Titan): users and groups come from the cluster LDAP
+# Managed by Ansible (PiHPC): users and groups come from the cluster LDAP
 [sssd]
 services = nss, pam
-domains = {{ tt_cluster_name }}
+domains = {{ pihpc_cluster_name }}
 
 [nss]
-filter_users = root,{{ tt_admin_user }}
+filter_users = root,{{ pihpc_admin_user }}
 filter_groups = root
 
-[domain/{{ tt_cluster_name }}]
+[domain/{{ pihpc_cluster_name }}]
 id_provider = ldap
 auth_provider = ldap
 chpass_provider = ldap
 access_provider = ldap
-ldap_uri = ldap://ldap.{{ tt_domain }}
-ldap_search_base = {{ tt_ldap_base_dn }}
-ldap_user_search_base = ou=people,{{ tt_ldap_base_dn }}
-ldap_group_search_base = ou=groups,{{ tt_ldap_base_dn }}
+ldap_uri = ldap://ldap.{{ pihpc_domain }}
+ldap_search_base = {{ pihpc_ldap_base_dn }}
+ldap_user_search_base = ou=people,{{ pihpc_ldap_base_dn }}
+ldap_group_search_base = ou=groups,{{ pihpc_ldap_base_dn }}
 ldap_schema = rfc2307
 ldap_id_use_start_tls = true
 ldap_tls_reqcert = demand
-ldap_tls_cacert = /etc/tinytitan/ca.crt
+ldap_tls_cacert = /etc/pihpc/ca.crt
 # Locked accounts (portal "lock") set shadowExpire in the past
 ldap_access_order = expire
 ldap_account_expire_policy = shadow
-min_id = {{ tt_uid_min }}
+min_id = {{ pihpc_uid_min }}
 cache_credentials = true
 entry_cache_timeout = 300
 enumerate = false

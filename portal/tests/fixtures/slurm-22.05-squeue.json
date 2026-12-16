@@ -13,6 +13,6 @@
    "state_reason": "None", "time_limit": 5, "user_name": "bob"},
   {"account": "m0001", "array_job_id": 0, "cpus": 2, "job_id": 120, "job_state": "RUNNING", "name": "pibrot-render", "node_count": 1,
    "nodes": "login01", "partition": "vis", "qos": "interactive", "start_time": 1700000100, "submit_time": 1700000090,
-   "state_reason": "None", "time_limit": 4294967294, "user_name": "ttdemo", "het_job_id": 120, "het_job_offset": 0}
+   "state_reason": "None", "time_limit": 4294967294, "user_name": "pihpc_demo", "het_job_id": 120, "het_job_offset": 0}
  ]
 }

@@ -16,12 +16,12 @@
 # Afterwards the head serves time (local stratum) and every node follows it.
 - name: Step the clock from the controller if it is off by more than 30 s (isolated)
   ansible.builtin.command:
-    cmd: date -u -s "@{{ tt_controller_epoch }}"
+    cmd: date -u -s "@{{ pihpc_controller_epoch }}"
   vars:
-    tt_controller_epoch: "{{ lookup('ansible.builtin.pipe', 'date -u +%s') }}"
+    pihpc_controller_epoch: "{{ lookup('ansible.builtin.pipe', 'date -u +%s') }}"
   when:
-    - tt_network_mode == 'isolated'
-    - (tt_controller_epoch | int - ansible_date_time.epoch | int) | abs > 30
+    - pihpc_network_mode == 'isolated'
+    - (pihpc_controller_epoch | int - ansible_date_time.epoch | int) | abs > 30
   changed_when: true
 
 - name: Apt sources
@@ -29,32 +29,32 @@
 
 - name: Base packages
   ansible.builtin.apt:
-    name: "{{ tt_base_packages }}"
+    name: "{{ pihpc_base_packages }}"
     state: present
     update_cache: true
     cache_valid_time: 3600
 
-- name: Upgrade every package from the configured repositories (-e tt_upgrade=true)
+- name: Upgrade every package from the configured repositories (-e pihpc_upgrade=true)
   ansible.builtin.apt:
     upgrade: dist
     update_cache: true
-  when: tt_upgrade | default(false) | bool
+  when: pihpc_upgrade | default(false) | bool
 
 - name: Kernel or firmware update waiting for a reboot?
   ansible.builtin.stat:
     path: /run/reboot-required
-  register: tt_reboot_required
+  register: pihpc_reboot_required
 
 - name: Schedule a reboot if an upgrade asked for one
   ansible.builtin.debug:
     msg: "{{ inventory_hostname }} will reboot at the end of the play"
-  when: tt_reboot_required.stat.exists
+  when: pihpc_reboot_required.stat.exists
   changed_when: true
   notify: Reboot
 
 - name: Timezone
   community.general.timezone:
-    name: "{{ tt_timezone }}"
+    name: "{{ pihpc_timezone }}"
 
 - name: Network
   ansible.builtin.import_tasks: network.yml
@@ -72,8 +72,8 @@
 
 - name: Hardening sysctls
   ansible.builtin.template:
-    src: 90-tinytitan.conf.j2
-    dest: /etc/sysctl.d/90-tinytitan.conf
+    src: 90-pihpc.conf.j2
+    dest: /etc/sysctl.d/90-pihpc.conf
     mode: "0644"
   notify: Reload sysctl
 
@@ -86,8 +86,8 @@
 
 - name: Audit rules
   ansible.builtin.template:
-    src: tinytitan.rules.j2
-    dest: /etc/audit/rules.d/tinytitan.rules
+    src: pihpc.rules.j2
+    dest: /etc/audit/rules.d/pihpc.rules
     mode: "0640"
   notify: Load audit rules
 
@@ -109,8 +109,8 @@
     dest: /etc/default/prometheus-node-exporter
     mode: "0644"
     content: |
-      # Managed by Ansible (Tiny Titan)
-      ARGS="--web.listen-address={{ tt_ip }}:{{ tt_node_exporter_port }} --collector.systemd --no-collector.wifi \
+      # Managed by Ansible (PiHPC)
+      ARGS="--web.listen-address={{ pihpc_ip }}:{{ pihpc_node_exporter_port }} --collector.systemd --no-collector.wifi \
         --collector.textfile.directory=/var/lib/prometheus/node-exporter"
   notify: Restart node exporter
 
@@ -120,28 +120,28 @@
     mode: "{{ item.mode }}"
     content: "{{ item.content }}"
   loop:
-    - dest: /usr/local/sbin/tt-throttle-metric
+    - dest: /usr/local/sbin/pihpc-throttle-metric
       mode: "0755"
       content: |
         #!/bin/bash
-        # Managed by Ansible (Tiny Titan): vcgencmd get_throttled as a metric
+        # Managed by Ansible (PiHPC): vcgencmd get_throttled as a metric
         set -euo pipefail
         dir=/var/lib/prometheus/node-exporter
         raw=$(vcgencmd get_throttled 2>/dev/null | cut -d= -f2) || exit 0
         [[ $raw =~ ^0x[0-9a-fA-F]+$ ]] || exit 0
-        tmp=$(mktemp "$dir/.tinytitan.XXXXXX")
-        printf '# HELP tinytitan_throttled vcgencmd get_throttled bitmask\n# TYPE tinytitan_throttled gauge\ntinytitan_throttled %d\n' "$((raw))" > "$tmp"
+        tmp=$(mktemp "$dir/.pihpc.XXXXXX")
+        printf '# HELP pihpc_throttled vcgencmd get_throttled bitmask\n# TYPE pihpc_throttled gauge\npihpc_throttled %d\n' "$((raw))" > "$tmp"
         chmod 0644 "$tmp"
-        mv -f "$tmp" "$dir/tinytitan.prom"
-    - dest: /etc/systemd/system/tt-throttle-metric.service
+        mv -f "$tmp" "$dir/pihpc.prom"
+    - dest: /etc/systemd/system/pihpc-throttle-metric.service
       mode: "0644"
       content: |
         [Unit]
         Description=Write the Raspberry Pi throttling metric
         [Service]
         Type=oneshot
-        ExecStart=/usr/local/sbin/tt-throttle-metric
-    - dest: /etc/systemd/system/tt-throttle-metric.timer
+        ExecStart=/usr/local/sbin/pihpc-throttle-metric
+    - dest: /etc/systemd/system/pihpc-throttle-metric.timer
       mode: "0644"
       content: |
         [Unit]
@@ -157,7 +157,7 @@
 
 - name: Throttling metric timer enabled
   ansible.builtin.systemd:
-    name: tt-throttle-metric.timer
+    name: pihpc-throttle-metric.timer
     enabled: true
     state: started
     daemon_reload: true

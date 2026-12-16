@@ -1,6 +1,6 @@
 ---
-tt_timezone: Etc/UTC
-tt_base_packages:
+pihpc_timezone: Etc/UTC
+pihpc_base_packages:
   - acl
   - auditd
   - audispd-plugins

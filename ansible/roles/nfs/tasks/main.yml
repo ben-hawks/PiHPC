@@ -10,11 +10,11 @@
     state: directory
     mode: "{{ item.mode }}"
   loop:
-    - {path: "{{ tt_path_homes }}", mode: "0755"}
-    - {path: "{{ tt_path_scratch }}", mode: "0755"}
-    - {path: "{{ tt_path_cfs }}", mode: "0755"}
-    - {path: "{{ tt_path_software }}", mode: "0755"}
-  when: inventory_hostname == tt_head
+    - {path: "{{ pihpc_path_homes }}", mode: "0755"}
+    - {path: "{{ pihpc_path_scratch }}", mode: "0755"}
+    - {path: "{{ pihpc_path_cfs }}", mode: "0755"}
+    - {path: "{{ pihpc_path_software }}", mode: "0755"}
+  when: inventory_hostname == pihpc_head
 
 # Per-letter directories, as on NERSC (/global/homes/a/alice)
 - name: Per-letter home and scratch directories (head)
@@ -22,11 +22,11 @@
     path: "{{ item[0] }}/{{ item[1] }}"
     state: directory
     mode: "0755"
-  loop: "{{ [tt_path_homes, tt_path_scratch] | product('abcdefghijklmnopqrstuvwxyz' | list) | list }}"
-  when: inventory_hostname == tt_head
+  loop: "{{ [pihpc_path_homes, pihpc_path_scratch] | product('abcdefghijklmnopqrstuvwxyz' | list) | list }}"
+  when: inventory_hostname == pihpc_head
 
 - name: NFS server (head)
-  when: inventory_hostname == tt_head
+  when: inventory_hostname == pihpc_head
   block:
     - name: Packages
       ansible.builtin.apt:
@@ -35,10 +35,10 @@
 
     - name: NFSv4 only
       ansible.builtin.copy:
-        dest: /etc/nfs.conf.d/tinytitan.conf
+        dest: /etc/nfs.conf.d/pihpc.conf
         mode: "0644"
         content: |
-          # Managed by Ansible (Tiny Titan)
+          # Managed by Ansible (PiHPC)
           [nfsd]
           vers3=n
           threads=16
@@ -61,7 +61,7 @@
         state: started
 
 - name: NFS clients
-  when: inventory_hostname != tt_head
+  when: inventory_hostname != pihpc_head
   block:
     - name: Packages
       ansible.builtin.apt:
@@ -73,7 +73,7 @@
         path: "{{ item }}"
         state: directory
         mode: "0755"
-      loop: ["{{ tt_path_homes }}", "{{ tt_path_scratch }}", "{{ tt_path_cfs }}", "{{ tt_path_software }}"]
+      loop: ["{{ pihpc_path_homes }}", "{{ pihpc_path_scratch }}", "{{ pihpc_path_cfs }}", "{{ pihpc_path_software }}"]
 
     - name: Mounts
       ansible.posix.mount:
@@ -83,7 +83,7 @@
         opts: "{{ item.opts }},nosuid,nodev,hard,_netdev,x-systemd.automount,x-systemd.mount-timeout=30"
         state: mounted
       loop:
-        - {path: "{{ tt_path_homes }}", opts: rw}
-        - {path: "{{ tt_path_scratch }}", opts: rw}
-        - {path: "{{ tt_path_cfs }}", opts: rw}
-        - {path: "{{ tt_path_software }}", opts: ro}
+        - {path: "{{ pihpc_path_homes }}", opts: rw}
+        - {path: "{{ pihpc_path_scratch }}", opts: rw}
+        - {path: "{{ pihpc_path_cfs }}", opts: rw}
+        - {path: "{{ pihpc_path_software }}", opts: ro}

@@ -16,6 +16,6 @@
   {"account": "m0001", "job_id": 2020, "job_state": ["RUNNING"], "name": "kiosk-render", "partition": "vis", "qos": "interactive", "nodes": "login01",
    "cpus": {"set": true, "infinite": false, "number": 1}, "node_count": {"set": true, "infinite": false, "number": 1},
    "het_job_id": {"set": true, "infinite": false, "number": 2020}, "het_job_offset": {"set": true, "infinite": false, "number": 1},
-   "start_time": {"set": true, "infinite": false, "number": 1730000050}, "time_limit": {"set": true, "infinite": false, "number": 120}, "user_name": "ttdemo"}
+   "start_time": {"set": true, "infinite": false, "number": 1730000050}, "time_limit": {"set": true, "infinite": false, "number": 120}, "user_name": "pihpc_demo"}
  ]
 }

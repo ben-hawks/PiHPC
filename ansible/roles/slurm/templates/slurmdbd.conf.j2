@@ -1,4 +1,4 @@
-# Managed by Ansible (Tiny Titan): Slurm accounting daemon
+# Managed by Ansible (PiHPC): Slurm accounting daemon
 AuthType=auth/munge
 DbdHost=localhost
 DbdAddr=127.0.0.1
@@ -8,7 +8,7 @@ LogFile=/var/log/slurm/slurmdbd.log
 StorageType=accounting_storage/mysql
 StorageHost=localhost
 StorageUser=slurm
-StoragePass={{ tt_slurmdb_password }}
+StoragePass={{ pihpc_slurmdb_password }}
 StorageLoc=slurm_acct_db
 PurgeEventAfter=12months
 PurgeJobAfter=12months

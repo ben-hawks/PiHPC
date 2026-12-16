@@ -1,9 +1,9 @@
 #!/bin/bash
-# Managed by Ansible (Tiny Titan): run the interactive demos as Slurm jobs.
+# Managed by Ansible (PiHPC): run the interactive demos as Slurm jobs.
 #
 # Each demo is a heterogeneous job: rank 0 (the renderer) on this vis node
 # holding the 'display' license, compute ranks on the cpu nodes. The demo's
-# program menu writes the next choice (sph | pibrot | terminal) to TT_NEXT_FILE.
+# program menu writes the next choice (sph | pibrot | terminal) to PIHPC_NEXT_FILE.
 set -u
 next="${1:-sph}"
 ranks_per_node=4
@@ -12,7 +12,7 @@ max_nodes={{ groups['compute'] | length }}
 while :; do
     case "$next" in
         sph|pibrot) ;;
-        *) echo "tt-kiosk: '$next' selected, leaving the console to users"; exit 0 ;;
+        *) echo "pihpc-kiosk: '$next' selected, leaving the console to users"; exit 0 ;;
     esac
 
     # Use the idle compute nodes (at least one; wait if everything is busy)
@@ -21,14 +21,14 @@ while :; do
     (( nodes < 1 )) && nodes=1
     (( nodes > max_nodes )) && nodes=$max_nodes
 
-    choice=$(mktemp /tmp/tt-kiosk.XXXXXX)
-    app={{ tt_path_software }}/$next/current
-    echo "tt-kiosk: starting $next on 1 vis + $nodes compute nodes"
+    choice=$(mktemp /tmp/pihpc-kiosk.XXXXXX)
+    app={{ pihpc_path_software }}/$next/current
+    echo "pihpc-kiosk: starting $next on 1 vis + $nodes compute nodes"
     srun --job-name="demo-$next" \
-         -A {{ tt_demo_project }} -q demo -t 12:00:00 \
-         --export=ALL,TT_NEXT_FILE="$choice",TT_DATA_DIR="$app/share/tinytitan/$next" \
+         -A {{ pihpc_demo_project }} -q demo -t 12:00:00 \
+         --export=ALL,PIHPC_NEXT_FILE="$choice",PIHPC_DATA_DIR="$app/share/pihpc/$next" \
          -C vis -N 1 -n 1 -L display \
-         : -A {{ tt_demo_project }} -q demo -t 12:00:00 \
+         : -A {{ pihpc_demo_project }} -q demo -t 12:00:00 \
          -C cpu -N "$nodes" --ntasks-per-node=$ranks_per_node \
          "$app/bin/$next"
     status=$?
@@ -36,7 +36,7 @@ while :; do
     if [[ -s "$choice" ]]; then
         next=$(tr -d '[:space:]' < "$choice")
     elif (( status != 0 )); then
-        echo "tt-kiosk: $next exited with status $status; retrying in 30 s"
+        echo "pihpc-kiosk: $next exited with status $status; retrying in 30 s"
         sleep 30
     fi
     rm -f "$choice"

@@ -1,7 +1,7 @@
-"""tt-admin: TOTP (RFC 4226/6238 vectors), strict argument validation, caller
+"""pihpc-admin: TOTP (RFC 4226/6238 vectors), strict argument validation, caller
 resolution, OATH users-file handling and MFA replay/lockout protection.
 
-tt-admin is a single executable file without a .py suffix; load it by path.
+pihpc-admin is a single executable file without a .py suffix; load it by path.
 """
 
 import importlib.machinery
@@ -16,18 +16,18 @@ import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TT_ADMIN = os.path.join(HERE, "..", "..", "tools", "tt-admin")
+PIHPC_ADMIN = os.path.join(HERE, "..", "..", "tools", "pihpc-admin")
 
 
-def load_tt_admin():
-    loader = importlib.machinery.SourceFileLoader("tt_admin", TT_ADMIN)
-    spec = importlib.util.spec_from_loader("tt_admin", loader)
+def load_pihpc_admin():
+    loader = importlib.machinery.SourceFileLoader("pihpc_admin", PIHPC_ADMIN)
+    spec = importlib.util.spec_from_loader("pihpc_admin", loader)
     mod = importlib.util.module_from_spec(spec)
     loader.exec_module(mod)
     return mod
 
 
-T = load_tt_admin()
+T = load_pihpc_admin()
 
 
 class Totp(unittest.TestCase):
@@ -67,8 +67,8 @@ class Totp(unittest.TestCase):
     def test_base32_and_uri(self):
         self.assertEqual(T.b32(b"12345678901234567890"), "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ")
         cfg = T.load_config.__defaults__  # noqa: F841 (just ensure attribute exists)
-        uri = T.otp_uri({"mfa_issuer": "TinyTitan"}, "alice", b"12345678901234567890")
-        self.assertTrue(uri.startswith("otpauth://totp/TinyTitan%3Aalice?"))
+        uri = T.otp_uri({"mfa_issuer": "PiHPC"}, "alice", b"12345678901234567890")
+        self.assertTrue(uri.startswith("otpauth://totp/PiHPC%3Aalice?"))
         self.assertIn("secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", uri)
         self.assertIn("period=30", uri)
 
@@ -122,7 +122,7 @@ class Validation(unittest.TestCase):
                 T.password_policy(bad, "alice")
 
     def test_email_fullname_desc(self):
-        self.assertEqual(T.v_email("a.b@tinytitan.local"), "a.b@tinytitan.local")
+        self.assertEqual(T.v_email("a.b@pihpc.local"), "a.b@pihpc.local")
         self.assertEqual(T.v_email(""), "")
         with self.assertRaises(T.Invalid):
             T.v_email("not-an-email")
@@ -186,19 +186,19 @@ class Validation(unittest.TestCase):
                 T.parse_argv(bad)
 
     def test_resolve_caller(self):
-        self.assertEqual(T.resolve_caller("alice", "ttportal", "ttportal"), "alice")
+        self.assertEqual(T.resolve_caller("alice", "pihpc_portal", "pihpc_portal"), "alice")
         with self.assertRaises(T.Invalid):
-            T.resolve_caller(None, "ttportal", "ttportal")
+            T.resolve_caller(None, "pihpc_portal", "pihpc_portal")
         with self.assertRaises(T.Invalid):
-            T.resolve_caller("Bad;name", "ttportal", "ttportal")
+            T.resolve_caller("Bad;name", "pihpc_portal", "pihpc_portal")
         # sudo by anyone else: caller is always SUDO_USER
-        self.assertEqual(T.resolve_caller(None, "bob", "ttportal"), "bob")
+        self.assertEqual(T.resolve_caller(None, "bob", "pihpc_portal"), "bob")
         with self.assertRaises(T.Denied):
-            T.resolve_caller("alice", "bob", "ttportal")
+            T.resolve_caller("alice", "bob", "pihpc_portal")
         # direct root
-        self.assertEqual(T.resolve_caller(None, None, "ttportal"), "root")
-        self.assertEqual(T.resolve_caller("alice", None, "ttportal"), "alice")
-        self.assertEqual(T.resolve_caller(None, "root", "ttportal"), "root")
+        self.assertEqual(T.resolve_caller(None, None, "pihpc_portal"), "root")
+        self.assertEqual(T.resolve_caller("alice", None, "pihpc_portal"), "alice")
+        self.assertEqual(T.resolve_caller(None, "root", "pihpc_portal"), "root")
 
     def test_redact(self):
         r = T.redact({"user": "a", "password": "x", "old_password": "y", "otp": "1", "code": "2",
@@ -254,7 +254,7 @@ class Cli(unittest.TestCase):
     def test_non_root_refused(self):
         if os.geteuid() == 0:
             self.skipTest("running as root")
-        p = subprocess.run([sys.executable, TT_ADMIN, "audit-log"], stdout=subprocess.PIPE)
+        p = subprocess.run([sys.executable, PIHPC_ADMIN, "audit-log"], stdout=subprocess.PIPE)
         self.assertEqual(p.returncode, 3)
         self.assertIn("error", json.loads(p.stdout))
 

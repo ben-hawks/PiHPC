@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from . import metrics as m
 from .slurm import SlurmClient, SlurmError
 
-log = logging.getLogger("ttportal.collector")
+log = logging.getLogger("pihpc_portal.collector")
 
 
 class Collector:

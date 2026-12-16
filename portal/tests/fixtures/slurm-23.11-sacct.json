@@ -22,13 +22,13 @@
    },
    "association": {
     "account": "m0001",
-    "cluster": "tinytitan",
+    "cluster": "pihpc",
     "id": 7,
     "partition": "",
     "user": "bob"
    },
    "block": "",
-   "cluster": "tinytitan",
+   "cluster": "pihpc",
    "comment": {
     "administrator": "",
     "job": "",
@@ -243,13 +243,13 @@
    },
    "association": {
     "account": "m0001",
-    "cluster": "tinytitan",
+    "cluster": "pihpc",
     "id": 7,
     "partition": "",
     "user": "bob"
    },
    "block": "",
-   "cluster": "tinytitan",
+   "cluster": "pihpc",
    "comment": {
     "administrator": "",
     "job": "",
@@ -458,13 +458,13 @@
    },
    "association": {
     "account": "m0001",
-    "cluster": "tinytitan",
+    "cluster": "pihpc",
     "id": 6,
     "partition": "",
     "user": "alice"
    },
    "block": "",
-   "cluster": "tinytitan",
+   "cluster": "pihpc",
    "comment": {
     "administrator": "",
     "job": "",
@@ -673,13 +673,13 @@
    },
    "association": {
     "account": "m0001",
-    "cluster": "tinytitan",
+    "cluster": "pihpc",
     "id": 6,
     "partition": "",
     "user": "alice"
    },
    "block": "",
-   "cluster": "tinytitan",
+   "cluster": "pihpc",
    "comment": {
     "administrator": "",
     "job": "",
@@ -888,13 +888,13 @@
    },
    "association": {
     "account": "m0001",
-    "cluster": "tinytitan",
+    "cluster": "pihpc",
     "id": 7,
     "partition": "",
     "user": "bob"
    },
    "block": "",
-   "cluster": "tinytitan",
+   "cluster": "pihpc",
    "comment": {
     "administrator": "",
     "job": "",
@@ -1077,13 +1077,13 @@
    },
    "association": {
     "account": "m0001",
-    "cluster": "tinytitan",
+    "cluster": "pihpc",
     "id": 7,
     "partition": "",
     "user": "bob"
    },
    "block": "",
-   "cluster": "tinytitan",
+   "cluster": "pihpc",
    "comment": {
     "administrator": "",
     "job": "",
@@ -1266,7 +1266,7 @@
    "type": ""
   },
   "slurm": {
-   "cluster": "tinytitan",
+   "cluster": "pihpc",
    "release": "23.11.4",
    "version": {
     "major": "23",

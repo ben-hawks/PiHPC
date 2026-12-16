@@ -4,8 +4,8 @@
 #
 #   ansible-playbook stage.yml
 #
-# Afterwards the cluster can run with tt_network_mode=isolated: every node
-# installs only from http://repo/tinytitan, signed with the cluster's key.
+# Afterwards the cluster can run with pihpc_network_mode=isolated: every node
+# installs only from http://repo/pihpc, signed with the cluster's key.
 - name: Stage the offline repository on the head node
   hosts: head
   become: true

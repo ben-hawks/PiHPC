@@ -17,7 +17,7 @@
  * Exit status: 0 = finished, 3 = stopped early (signal or -s limit) after
  * writing a checkpoint - run again to continue from it.
  *
- * Written for Tiny Titan. License: MIT (see ../LICENSE-EXAMPLES).
+ * Written for PiHPC. License: MIT (see ../LICENSE-EXAMPLES).
  */
 #include <math.h>
 #include <mpi.h>
@@ -29,7 +29,7 @@
 #include <string.h>
 #include <unistd.h>
 
-#define MAGIC 0x54544845415432ULL /* "TTHEAT2" */
+#define MAGIC 0x50494845415432ULL /* "PIHEAT2" */
 #define HDR 32                     /* checkpoint header bytes: magic, N, iter, spare */
 
 static volatile sig_atomic_t stop_requested = 0;

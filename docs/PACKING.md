@@ -170,6 +170,6 @@ also has an optional printed blade rack, which replaces the acrylic stacks with 
 ## Running with the lids open
 
 Run every case with its lid fully open. The stack fans need the airflow, and a closed 1615 holds
-the heat of 15 Pis. Keep the "keep clear" area beside the stacks free. `tt-nodecheck` drains any
+the heat of 15 Pis. Keep the "keep clear" area beside the stacks free. `pihpc-nodecheck` drains any
 node that reports throttling, so a hot case shows up as drained nodes on the portal. The status
 page also shows the throttle flags for each node.

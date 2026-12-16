@@ -1,4 +1,4 @@
-"""Calls into the root helper ``tt-admin`` through a fixed sudo rule.
+"""Calls into the root helper ``pihpc-admin`` through a fixed sudo rule.
 
 Arguments are always passed as JSON on stdin (``--json-args -``) so that
 passwords and one-time codes never show up in ``ps`` output or sudo logs.
@@ -20,12 +20,12 @@ class HelperError(RuntimeError):
 class AdminHelper:
     def __init__(self, config):
         self.sudo = config.get("sudo")
-        self.tt_admin = config.get("tt_admin")
+        self.pihpc_admin = config.get("pihpc_admin")
         self.timeout = config.getint("helper_timeout")
 
     def call(self, sub, caller, **args):
         args = {k: v for k, v in args.items() if v is not None}
-        cmd = [self.sudo, "-n", self.tt_admin, sub, "--caller", caller, "--json-args", "-"]
+        cmd = [self.sudo, "-n", self.pihpc_admin, sub, "--caller", caller, "--json-args", "-"]
         try:
             p = subprocess.run(cmd, input=json.dumps(args), stdout=subprocess.PIPE,
                                stderr=subprocess.PIPE, universal_newlines=True,

@@ -7,8 +7,8 @@ for example), we keep the user-facing interface the same.
 
 Target hardware and OS: a Raspberry Pi 4 (8 GB, with a USB SSD) as the head node and Raspberry Pi 3B
 or newer for login and compute nodes. Every node runs the same Raspberry Pi OS release (Bookworm or
-Trixie) and the same architecture, 64-bit by default. Internal names (`tt_*` variables,
-`/etc/tinytitan`, `tt-admin`) still carry the Tiny Titan prefix until the planned rename. The cluster must work on a
+Trixie) and the same architecture, 64-bit by default. Configuration lives in `/etc/pihpc`. Ansible
+variables (`pihpc_*`) and helper commands (`pihpc-admin`, …) share the `pihpc` prefix. The cluster must work on a
 **totally isolated network**, with no internet access after a one-time staging step.
 
 ## 1. Node roles
@@ -33,13 +33,13 @@ Roles are Ansible inventory groups and can overlap. The default inventory is the
 
 `inventory/small.yml` is a 9-Pi layout, where `login01` is head, login and vis and `nid0001`–`nid0008`
 are compute. When the head and the login node are separate hosts, the head pushes the pam_oath
-secrets file (`users.oath`) to each login node whenever `tt-admin` changes it. The push uses SSH
+secrets file (`users.oath`) to each login node whenever `pihpc-admin` changes it. The push uses SSH
 with a key that can only run a forced command that replaces that one file.
 
 `/etc/hosts` gives service aliases, so configuration names services rather than machines:
 `slurmctl`, `slurmdb`, `ldap`, `nfs`, `ntp`, `portal`, `repo`. Each resolves to the head node.
 
-## 2. Networking (`tt_network_mode`)
+## 2. Networking (`pihpc_network_mode`)
 
 * `isolated` (default): no route to the internet. Packages come from the head node's offline repo
   (§9). Time comes from the head's chrony in `local stratum 8` mode, seeded from the Ansible
@@ -59,14 +59,14 @@ Raspberry Pi Imager, so freshly flashed nodes come up at their final address bef
 * **LDAP** (OpenLDAP `slapd` on the head) is the single source of users and groups. Every node runs
   **SSSD** against it over StartTLS with the internal CA. UIDs and GIDs come from the managed range
   (users `20000+`, projects `60000+`) and match on every node.
-* The admin account created by Raspberry Pi Imager (`tt_admin_user`, UID 1000) is local-only. It is
+* The admin account created by Raspberry Pi Imager (`pihpc_admin_user`, UID 1000) is local-only. It is
   used by Ansible and never by cluster users.
 * **Projects**, as on NERSC: `m0001`, `m0002`, … Each is an LDAP posixGroup, a Slurm account
   (`sacctmgr`), and a `$CFS` directory. A user's default project is their default Slurm account.
-* Admins are members of the LDAP group `ttadmin`. That group grants access to the admin portal and
+* Admins are members of the LDAP group `pihpc_admins`. That group grants access to the admin portal and
   `sudo` on login nodes.
-* **MFA**: TOTP via `pam_oath` on login nodes. The OATH secrets file is `/etc/tinytitan/users.oath`,
-  root-only, managed by `tt-admin`. Users enroll on the web portal, as on NERSC's Iris.
+* **MFA**: TOTP via `pam_oath` on login nodes. The OATH secrets file is `/etc/pihpc/users.oath`,
+  root-only, managed by `pihpc-admin`. Users enroll on the web portal, as on NERSC's Iris.
 * **sshproxy**: modelled on NERSC's. A user authenticates to the portal with password + OTP and
   receives an SSH certificate valid for 24 hours, signed by the cluster's SSH user CA. Login nodes
   trust it through `TrustedUserCAKeys`. A client script `sshproxy.sh` is downloadable from the portal.
@@ -83,21 +83,21 @@ Raspberry Pi Imager, so freshly flashed nodes come up at their final address bef
 | Storage            | NFSv4 with `root_squash`. Client mounts use `nosuid,nodev`. Software (`/global/common/software`) is read-only on clients. |
 | Login node         | `hidepid=invisible` on `/proc`; systemd per-user slice limits (CPU 200%, memory 512M by default) so nobody can monopolise the login node. |
 | Audit/logging      | auditd on all nodes; rsyslog forwards to the head (`/var/log/remote/<host>/`). |
-| Patching           | `unattended-upgrades` in `flat`/`gateway` modes. In `isolated` mode: re-run `stage.yml` while the head has internet, then `site.yml -e tt_upgrade=true` upgrades every node from the offline repo. |
-| Portal             | Unprivileged service user. Privileged actions go through `tt-admin` with a fixed sudo rule. CSRF tokens, secure cookies, login rate limiting, and an audit log of admin actions. |
+| Patching           | `unattended-upgrades` in `flat`/`gateway` modes. In `isolated` mode: re-run `stage.yml` while the head has internet, then `site.yml -e pihpc_upgrade=true` upgrades every node from the offline repo. |
+| Portal             | Unprivileged service user. Privileged actions go through `pihpc-admin` with a fixed sudo rule. CSRF tokens, secure cookies, login rate limiting, and an audit log of admin actions. |
 
 ## 5. Storage (Perlmutter-style paths, NFS from the head)
 
 | Path                            | Env var    | Notes                                              |
 |---------------------------------|------------|----------------------------------------------------|
 | `/global/homes/<u0>/<user>`     | `$HOME`    | `<u0>` = first letter of the username. Small, backed up (nightly rsync snapshot on head). |
-| `/pscratch/sd/<u0>/<user>`      | `$SCRATCH` | Purged: files not accessed in `tt_scratch_purge_days` (default 14) are deleted. |
+| `/pscratch/sd/<u0>/<user>`      | `$SCRATCH` | Purged: files not accessed in `pihpc_scratch_purge_days` (default 14) are deleted. |
 | `/global/cfs/cdirs/<project>`   | `$CFS`     | Project space, group-owned, setgid.                |
 | `/global/common/software`       |            | Read-only on clients. Holds Lmod modulefiles and apps (`sph`, `pibrot`). |
 
 ## 6. Slurm (as users experience it on Perlmutter)
 
-* `ClusterName=tinytitan`. slurmctld and slurmdbd run on the head. Every node in `vis` or `compute` runs slurmd.
+* `ClusterName=pihpc`. slurmctld and slurmdbd run on the head. Every node in `vis` or `compute` runs slurmd.
 * Users choose a **QOS** (`-q`) and a **constraint** (`-C`), not a partition. `job_submit.lua` maps
   `-C cpu` → partition `cpu` and `-C vis` → partition `vis`. A job with no constraint is rejected
   with a Perlmutter-style message.
@@ -121,7 +121,7 @@ Raspberry Pi Imager, so freshly flashed nodes come up at their final address bef
 * License `display:1` on the vis node. The interactive demos (SPH, PiBrot) are heterogeneous jobs:
   the render rank runs on `vis` with `-L display`, and the compute ranks run on `cpu`. You can see
   them in `squeue` next to everyone else's work.
-* Helper commands, as at NERSC: `sqs` (formatted queue), `showquota`, `iris`-style `tt-projects`.
+* Helper commands, as at NERSC: `sqs` (formatted queue), `showquota`, `iris`-style `pihpc-projects`.
 
 ## 7. Web portal (head, nginx → waitress on 127.0.0.1:8080)
 
@@ -130,48 +130,48 @@ Raspberry Pi Imager, so freshly flashed nodes come up at their final address bef
   and filesystem usage. This plays the role of the NERSC status page.
 * **My account** (login: LDAP password + OTP): my jobs (cancel), my projects and usage, MFA
   enrollment, sshproxy certificate, password change.
-* **Admin** (`ttadmin` members): users (create, lock, unlock, delete, reset password/MFA), groups and
+* **Admin** (`pihpc_admins` members): users (create, lock, unlock, delete, reset password/MFA), groups and
   projects (create, add/remove members, Slurm account), jobs (cancel, hold, release, requeue,
   change QOS), and nodes (drain/resume with reason). Every admin action is written to the audit log.
-* The app runs as user `ttportal`. Its only privilege is `sudo /usr/local/sbin/tt-admin <subcommand>`.
-* It is built (`portal/ttportal`, Flask on waitress) and installed by the `portal` role. That role
+* The app runs as user `pihpc_portal`. Its only privilege is `sudo /usr/local/sbin/pihpc-admin <subcommand>`.
+* It is built (`portal/pihpc_portal`, Flask on waitress) and installed by the `portal` role. That role
   sets up the service user, the sudo rule, a hardened systemd unit, the nginx TLS site (which also
   serves `/ca.crt`), audit log rotation, and the `users.oath` push to login nodes.
   [`portal/DEPLOY.md`](../portal/DEPLOY.md) has the details.
 * Node metrics come from `prometheus-node-exporter` on every node. A 30-second timer also writes
-  `vcgencmd get_throttled` to the textfile collector (`tinytitan_throttled`), so the status page
+  `vcgencmd get_throttled` to the textfile collector (`pihpc_throttled`), so the status page
   shows under-voltage and thermal throttling.
 
-### `tt-admin` contract (root helper, JSON in and out)
+### `pihpc-admin` contract (root helper, JSON in and out)
 
-`tt-admin <subcommand> --caller <user> --json-args -` reads its arguments as JSON on stdin, so
+`pihpc-admin <subcommand> --caller <user> --json-args -` reads its arguments as JSON on stdin, so
 passwords never appear in `ps`. It prints one JSON object to stdout. Exit codes: 0 success, 1 failed,
 2 invalid arguments, 3 denied. On failure it prints `{"error": "..."}`. Every change and every
-refusal is appended to `/var/log/tinytitan/audit.log` and sent to syslog. It reads `/etc/tinytitan/cluster.json` and the LDAP
-admin secret `/etc/tinytitan/ldap-admin.secret` (root 0600).
+refusal is appended to `/var/log/pihpc/audit.log` and sent to syslog. It reads `/etc/pihpc/cluster.json` and the LDAP
+admin secret `/etc/pihpc/ldap-admin.secret` (root 0600).
 
 Subcommands: `user-add`, `user-mod`, `user-del`, `user-passwd`, `group-add`, `group-del`,
 `group-member`, `project-add`, `project-member`, `mfa-enroll`, `mfa-verify`, `mfa-reset`,
 `ssh-sign`, `job-action` (`cancel|hold|release|requeue|qos`), `node-action` (`drain|resume`), `audit-log`.
 
-### `/etc/tinytitan/cluster.json` (written by Ansible, read by the portal and tools)
+### `/etc/pihpc/cluster.json` (written by Ansible, read by the portal and tools)
 
 ```json
 {
-  "cluster_name": "tinytitan",
-  "domain": "tinytitan.local",
+  "cluster_name": "pihpc",
+  "domain": "pihpc.local",
   "nodes": [{"name": "head01", "ip": "10.10.0.1", "roles": ["head"]},
             {"name": "login01", "ip": "10.10.0.2", "roles": ["login","vis"]},
             {"name": "nid0001", "ip": "10.10.0.101", "roles": ["compute"]}],
-  "ldap": {"uri": "ldap://ldap", "base_dn": "dc=tinytitan,dc=local",
-           "admin_dn": "cn=admin,dc=tinytitan,dc=local",
-           "users_ou": "ou=people", "groups_ou": "ou=groups", "ca_cert": "/etc/tinytitan/ca.crt"},
-  "uid_min": 20000, "project_gid_min": 60000, "admin_group": "ttadmin",
+  "ldap": {"uri": "ldap://ldap", "base_dn": "dc=pihpc,dc=local",
+           "admin_dn": "cn=admin,dc=pihpc,dc=local",
+           "users_ou": "ou=people", "groups_ou": "ou=groups", "ca_cert": "/etc/pihpc/ca.crt"},
+  "uid_min": 20000, "project_gid_min": 60000, "admin_group": "pihpc_admins",
   "paths": {"homes": "/global/homes", "scratch": "/pscratch/sd", "cfs": "/global/cfs/cdirs",
             "software": "/global/common/software"},
   "node_exporter_port": 9100,
-  "oath_file": "/etc/tinytitan/users.oath",
-  "ssh_user_ca_key": "/etc/tinytitan/ssh/user_ca", "ssh_cert_validity": "+24h",
+  "oath_file": "/etc/pihpc/users.oath",
+  "ssh_user_ca_key": "/etc/pihpc/ssh/user_ca", "ssh_cert_validity": "+24h",
   "slurm": {"accounting": true}
 }
 ```
@@ -179,16 +179,16 @@ Subcommands: `user-add`, `user-mod`, `user-del`, `user-passwd`, `group-add`, `gr
 ## 8. Demo kiosk
 
 The vis node shows the SPH and PiBrot demos fullscreen through KMS (no desktop). The service user
-`ttdemo` runs `tt-kiosk`. It loops: submit the demo as a heterogeneous Slurm job, wait for it, read the
-program-menu choice from `TT_NEXT_FILE`, and run the next demo. Choosing "terminal" stops the loop and
+`pihpc_demo` runs `pihpc-kiosk`. It loops: submit the demo as a heterogeneous Slurm job, wait for it, read the
+program-menu choice from `PIHPC_NEXT_FILE`, and run the next demo. Choosing "terminal" stops the loop and
 leaves the console login. Pressing the gamepad Guide/Back button on the idle console restarts it.
 
 ## 9. Offline / isolated operation
 
 1. `ansible-playbook stage.yml` runs once with internet access, usually on the head node. It downloads
-   every package needed by every role into `/srv/tinytitan/repo`. The result is a flat apt repo with
+   every package needed by every role into `/srv/pihpc/repo`. The result is a flat apt repo with
    `Packages.gz`, built with `dpkg-scanpackages`.
-2. In `isolated` mode, every node's only apt source is `http://repo/tinytitan ./`, served by nginx on the head.
+2. In `isolated` mode, every node's only apt source is `http://repo/pihpc ./`, served by nginx on the head.
 3. Application sources (SPH, PiBrot, portal) are copied from the Ansible controller. Nothing is
    cloned from the internet.
 4. The portal and docs use no CDNs. Fonts and JS are vendored or system fonts.

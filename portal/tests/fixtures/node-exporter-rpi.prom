@@ -1,5 +1,5 @@
 # Representative lines from prometheus-node-exporter 1.5 on a Raspberry Pi 4 (Raspberry Pi OS bookworm),
-# plus the textfile-collector metric written by the Tiny Titan Ansible role.
+# plus the textfile-collector metric written by the PiHPC Ansible role.
 # HELP node_cpu_seconds_total Seconds the CPUs spent in each mode.
 # TYPE node_cpu_seconds_total counter
 node_cpu_seconds_total{cpu="0",mode="idle"} 1000
@@ -40,7 +40,7 @@ node_filesystem_size_bytes{device="/dev/sda1",fstype="ext4",mountpoint="/global"
 node_filesystem_avail_bytes{device="/dev/sda1",fstype="ext4",mountpoint="/global"} 7.5e+11
 node_filesystem_size_bytes{device="/dev/sda2",fstype="ext4",mountpoint="/pscratch"} 5.0e+11
 node_filesystem_avail_bytes{device="/dev/sda2",fstype="ext4",mountpoint="/pscratch"} 4.0e+11
-# HELP tinytitan_throttled vcgencmd get_throttled bitmask (decimal; 0x50005 here)
-# TYPE tinytitan_throttled gauge
-tinytitan_throttled 327685
+# HELP pihpc_throttled vcgencmd get_throttled bitmask (decimal; 0x50005 here)
+# TYPE pihpc_throttled gauge
+pihpc_throttled 327685
 node_label_escape{path="a \"quoted\" \\ value"} 1

@@ -9,12 +9,12 @@
     dest: /etc/issue.net
     mode: "0644"
     content: |
-      {{ tt_cluster_name | upper }}: authorized users only. All activity may be monitored and logged.
+      {{ pihpc_cluster_name | upper }}: authorized users only. All activity may be monitored and logged.
 
 - name: sshd policy for this node's role
   ansible.builtin.template:
-    src: sshd-tinytitan.conf.j2
-    dest: /etc/ssh/sshd_config.d/10-tinytitan.conf
+    src: sshd-pihpc.conf.j2
+    dest: /etc/ssh/sshd_config.d/10-pihpc.conf
     mode: "0644"
     validate: /usr/sbin/sshd -t -f /etc/ssh/sshd_config -E /dev/stderr -o Include=%s
   notify: Restart sshd
@@ -29,16 +29,16 @@
     content: |
       {% for h in groups['all'] %}
       {{ h }}
-      {{ h }}.{{ tt_domain }}
+      {{ h }}.{{ pihpc_domain }}
       {% endfor %}
 
 - name: SSH client uses host-based authentication inside the cluster
   ansible.builtin.copy:
-    dest: /etc/ssh/ssh_config.d/10-tinytitan.conf
+    dest: /etc/ssh/ssh_config.d/10-pihpc.conf
     mode: "0644"
     content: |
-      # Managed by Ansible (Tiny Titan)
-      Host {{ groups['all'] | join(' ') }} *.{{ tt_domain }}
+      # Managed by Ansible (PiHPC)
+      Host {{ groups['all'] | join(' ') }} *.{{ pihpc_domain }}
           HostbasedAuthentication yes
           EnableSSHKeysign yes
           StrictHostKeyChecking yes
@@ -53,10 +53,10 @@
 
 - name: Cluster admins (LDAP group) may use sudo on login and head nodes
   ansible.builtin.copy:
-    dest: /etc/sudoers.d/20-ttadmin
+    dest: /etc/sudoers.d/20-pihpc_admins
     mode: "0440"
     content: |
-      # Managed by Ansible (Tiny Titan)
-      %{{ tt_admin_group }} ALL=(ALL:ALL) ALL
+      # Managed by Ansible (PiHPC)
+      %{{ pihpc_admin_group }} ALL=(ALL:ALL) ALL
     validate: visudo -cf %s
   when: inventory_hostname in groups['login'] + groups['head']

@@ -1,7 +1,7 @@
 """Admin panel (members of the LDAP admin group, MFA-authenticated session).
 
-The portal only renders forms and passes validated requests to tt-admin; the
-authorization decision is repeated in tt-admin itself.
+The portal only renders forms and passes validated requests to pihpc-admin; the
+authorization decision is repeated in pihpc-admin itself.
 """
 
 import functools
@@ -24,7 +24,7 @@ def mfa_session_required(fn):
     """Admin pages need a session that was established with an OTP."""
     @functools.wraps(fn)
     def wrapper(*a, **kw):
-        if current_app.ttcfg.cluster.get("admin_requires_mfa", True) and not session.get("mfa"):
+        if current_app.pihpc_cfg.cluster.get("admin_requires_mfa", True) and not session.get("mfa"):
             flash("Administrative access requires multi-factor authentication. "
                   "Enroll MFA below, then sign out and back in.", "warn")
             return redirect(url_for("account") + "#mfa")
@@ -104,7 +104,7 @@ def register(app):
         if q:
             users = [u for u in users if q in u["uid"].lower() or q in (u["name"] or "").lower()
                      or q in (u["mail"] or "").lower()]
-        admins = set((app.directory.get_group(app.ttcfg.cluster.get("admin_group", "ttadmin"))
+        admins = set((app.directory.get_group(app.pihpc_cfg.cluster.get("admin_group", "pihpc_admins"))
                       or {"members": []})["members"])
         projects = [g_ for g_ in app.directory.managed_groups() if g_["project"]]
         return render_template("admin_users.html", users=users, q=q, admins=admins, projects=projects)
@@ -120,7 +120,7 @@ def register(app):
         groups = app.directory.groups_of(user)
         all_groups = app.directory.managed_groups()
         assocs, slurm_err = [], None
-        if app.ttcfg.accounting:
+        if app.pihpc_cfg.accounting:
             try:
                 assocs = app.collector.slurm.user_assocs(user)
             except SlurmError as exc:
@@ -233,7 +233,7 @@ def register(app):
         jobs = [j for j in app.collector.snapshot()["jobs"] if j["account"] == name]
         return render_template("admin_group.html", grp=grp, jobs=jobs,
                                users=[u["uid"] for u in app.directory.list_users()],
-                               admin_group=app.ttcfg.cluster.get("admin_group", "ttadmin"))
+                               admin_group=app.pihpc_cfg.cluster.get("admin_group", "pihpc_admins"))
 
     # ------------------------------------------------------------ jobs
     @app.route("/admin/jobs", methods=["GET", "POST"])

@@ -1,8 +1,8 @@
 ---
-# Tiny Titan: build the whole cluster.
+# PiHPC: build the whole cluster.
 #
 #   ansible-playbook stage.yml        # once, with internet: fill the offline repo
-#   ansible-playbook site.yml -e tt_bootstrap=true   # first run (nodes found via mDNS)
+#   ansible-playbook site.yml -e pihpc_bootstrap=true   # first run (nodes found via mDNS)
 #   ansible-playbook site.yml         # every run after that (idempotent)
 #
 # Plays run in dependency order: base OS and network, then trust (PKI), then
@@ -14,20 +14,20 @@
   tags: [always]
   tasks:
     - name: All nodes run the same OS release and architecture
-      when: hostvars[tt_head].ansible_distribution_release is defined   # head may be outside --limit
+      when: hostvars[pihpc_head].ansible_distribution_release is defined   # head may be outside --limit
       ansible.builtin.assert:
         that:
-          - ansible_distribution_release == hostvars[tt_head].ansible_distribution_release
-          - ansible_architecture == hostvars[tt_head].ansible_architecture
+          - ansible_distribution_release == hostvars[pihpc_head].ansible_distribution_release
+          - ansible_architecture == hostvars[pihpc_head].ansible_architecture
         fail_msg: >-
           {{ inventory_hostname }} runs {{ ansible_distribution_release }}/{{ ansible_architecture }}
-          but the head runs {{ hostvars[tt_head].ansible_distribution_release }}/{{ hostvars[tt_head].ansible_architecture }}.
+          but the head runs {{ hostvars[pihpc_head].ansible_distribution_release }}/{{ hostvars[pihpc_head].ansible_architecture }}.
           Flash every node with the same Raspberry Pi OS image: software in
           /global/common/software is built once and shared.
     - name: Supported Raspberry Pi OS / Debian release
       ansible.builtin.assert:
         that: ansible_distribution_release in ['bookworm', 'trixie']
-        fail_msg: "Tiny Titan supports Raspberry Pi OS Bookworm and Trixie"
+        fail_msg: "PiHPC supports Raspberry Pi OS Bookworm and Trixie"
 
 - name: Base OS, network, time, logging
   hosts: all
@@ -89,7 +89,7 @@
       ansible.builtin.include_role:
         name: portal
         tasks_from: oath_receive.yml
-      when: hostvars[tt_head].tt_oath_sync_pub is defined   # head may be outside --limit
+      when: hostvars[pihpc_head].pihpc_oath_sync_pub is defined   # head may be outside --limit
 
 - name: Demo kiosk on the vis node
   hosts: vis

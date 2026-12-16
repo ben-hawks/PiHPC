@@ -4,26 +4,26 @@
 # nothing on the login node except replace that one file.
 - name: Sync key for the MFA secrets file
   ansible.builtin.command:
-    cmd: ssh-keygen -q -t ed25519 -N '' -C tt-oath-sync -f /root/.ssh/tt_oath_sync
-    creates: /root/.ssh/tt_oath_sync
+    cmd: ssh-keygen -q -t ed25519 -N '' -C pihpc-oath-sync -f /root/.ssh/pihpc_oath_sync
+    creates: /root/.ssh/pihpc_oath_sync
 
 - name: Read the sync public key
   ansible.builtin.slurp:
-    src: /root/.ssh/tt_oath_sync.pub
-  register: tt_oath_sync_pub
+    src: /root/.ssh/pihpc_oath_sync.pub
+  register: pihpc_oath_sync_pub
 
 - name: Push script
   ansible.builtin.copy:
-    dest: /usr/local/sbin/tt-oath-push
+    dest: /usr/local/sbin/pihpc-oath-push
     mode: "0750"
     content: |
       #!/bin/bash
-      # Managed by Ansible (Tiny Titan): copy users.oath to every login node
+      # Managed by Ansible (PiHPC): copy users.oath to every login node
       set -euo pipefail
       rc=0
       for host in {{ groups['login'] | difference([inventory_hostname]) | join(' ') }}; do
-          ssh -i /root/.ssh/tt_oath_sync -o BatchMode=yes -o ConnectTimeout=10 \
-              "root@${host}" < /etc/tinytitan/users.oath || { logger -p authpriv.err "tt-oath-push: ${host} failed"; rc=1; }
+          ssh -i /root/.ssh/pihpc_oath_sync -o BatchMode=yes -o ConnectTimeout=10 \
+              "root@${host}" < /etc/pihpc/users.oath || { logger -p authpriv.err "pihpc-oath-push: ${host} failed"; rc=1; }
       done
       exit "$rc"
 
@@ -33,22 +33,22 @@
     mode: "0644"
     content: "{{ item.content }}"
   loop:
-    - name: tt-oath-push.service
+    - name: pihpc-oath-push.service
       content: |
         [Unit]
         Description=Copy the MFA secrets file to login nodes
         [Service]
         Type=oneshot
-        ExecStart=/usr/local/sbin/tt-oath-push
-    - name: tt-oath-push.path
+        ExecStart=/usr/local/sbin/pihpc-oath-push
+    - name: pihpc-oath-push.path
       content: |
         [Unit]
-        Description=Push users.oath when tt-admin changes it
+        Description=Push users.oath when pihpc-admin changes it
         [Path]
-        PathChanged=/etc/tinytitan/users.oath
+        PathChanged=/etc/pihpc/users.oath
         [Install]
         WantedBy=multi-user.target
-    - name: tt-oath-push.timer
+    - name: pihpc-oath-push.timer
       content: |
         [Unit]
         Description=Retry the users.oath push (login node was down)
@@ -66,4 +66,4 @@
     enabled: true
     state: started
     daemon_reload: true
-  loop: [tt-oath-push.path, tt-oath-push.timer]
+  loop: [pihpc-oath-push.path, pihpc-oath-push.timer]

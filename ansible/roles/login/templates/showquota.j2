@@ -1,17 +1,17 @@
 #!/bin/bash
-# Managed by Ansible (Tiny Titan): storage usage and Slurm projects for the current user
+# Managed by Ansible (PiHPC): storage usage and Slurm projects for the current user
 set -u
 u0=${USER:0:1}
 printf '%-28s %10s\n' "File system" "Used"
-for d in "$HOME" "{{ tt_path_scratch }}/$u0/$USER"; do
+for d in "$HOME" "{{ pihpc_path_scratch }}/$u0/$USER"; do
     [[ -d "$d" ]] && printf '%-28s %10s\n' "$d" "$(du -sh "$d" 2>/dev/null | cut -f1)"
 done
 for g in $(id -Gn); do
-    [[ -d "{{ tt_path_cfs }}/$g" ]] && printf '%-28s %10s\n' "{{ tt_path_cfs }}/$g" "$(du -sh "{{ tt_path_cfs }}/$g" 2>/dev/null | cut -f1)"
+    [[ -d "{{ pihpc_path_cfs }}/$g" ]] && printf '%-28s %10s\n' "{{ pihpc_path_cfs }}/$g" "$(du -sh "{{ pihpc_path_cfs }}/$g" 2>/dev/null | cut -f1)"
 done
 echo
 echo "Projects (Slurm accounts) and QOS:"
 sacctmgr -n -P show assoc user="$USER" format=account,qos,defaultqos 2>/dev/null \
   | awk -F'|' '{printf "  %-10s qos=%s default=%s\n", $1, $2, $3}'
 echo
-echo "\$SCRATCH files not accessed in {{ tt_scratch_purge_days }} days are deleted automatically."
+echo "\$SCRATCH files not accessed in {{ pihpc_scratch_purge_days }} days are deleted automatically."

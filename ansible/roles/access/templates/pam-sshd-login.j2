@@ -1,9 +1,9 @@
-# Managed by Ansible (Tiny Titan): sshd on login nodes = LDAP password + TOTP
+# Managed by Ansible (PiHPC): sshd on login nodes = LDAP password + TOTP
 @include common-auth
-{% if tt_mfa_required %}
-auth    required    pam_oath.so usersfile=/etc/tinytitan/users.oath window=4 digits=6
+{% if pihpc_mfa_required %}
+auth    required    pam_oath.so usersfile=/etc/pihpc/users.oath window=4 digits=6
 {% else %}
-auth    [success=ok user_unknown=ignore default=die]    pam_oath.so usersfile=/etc/tinytitan/users.oath window=4 digits=6
+auth    [success=ok user_unknown=ignore default=die]    pam_oath.so usersfile=/etc/pihpc/users.oath window=4 digits=6
 {% endif %}
 account    required     pam_nologin.so
 @include common-account

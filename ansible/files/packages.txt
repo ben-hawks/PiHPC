@@ -1,4 +1,4 @@
-# Packages every Tiny Titan role installs. stage.yml downloads these plus all of
+# Packages every PiHPC role installs. stage.yml downloads these plus all of
 # their dependencies (and examples/packages.txt) into the head's offline repo.
 # tools/check-packages.py verifies this file covers every role.
 acl

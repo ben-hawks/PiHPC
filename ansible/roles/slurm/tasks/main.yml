@@ -7,7 +7,7 @@
 - name: Slurm daemons for this node's roles
   ansible.builtin.apt:
     name: >-
-      {{ (['slurmctld'] + (['slurmdbd', 'mariadb-server', 'python3-pymysql'] if tt_slurm_accounting else []) if inventory_hostname == tt_head else [])
+      {{ (['slurmctld'] + (['slurmdbd', 'mariadb-server', 'python3-pymysql'] if pihpc_slurm_accounting else []) if inventory_hostname == pihpc_head else [])
          + (['slurmd'] if inventory_hostname in groups['compute'] + groups['vis'] else [])
          + (['libpam-slurm-adopt'] if inventory_hostname in groups['compute'] else []) }}
     state: present
@@ -28,8 +28,8 @@
 
 - name: Node hardware (feeds NodeName lines in slurm.conf)
   ansible.builtin.set_fact:
-    tt_slurm_cpus: "{{ ansible_processor_vcpus }}"
-    tt_slurm_mem: "{{ ansible_memtotal_mb | int }}"
+    pihpc_slurm_cpus: "{{ ansible_processor_vcpus }}"
+    pihpc_slurm_mem: "{{ ansible_memtotal_mb | int }}"
 
 - name: Cluster configuration
   ansible.builtin.template:
@@ -43,20 +43,20 @@
 
 - name: Node health check
   ansible.builtin.template:
-    src: tt-nodecheck.j2
-    dest: /usr/local/sbin/tt-nodecheck
+    src: pihpc-nodecheck.j2
+    dest: /usr/local/sbin/pihpc-nodecheck
     mode: "0755"
 
 - name: Accounting database (head)
   ansible.builtin.import_tasks: slurmdbd.yml
-  when: inventory_hostname == tt_head and tt_slurm_accounting
+  when: inventory_hostname == pihpc_head and pihpc_slurm_accounting
 
 - name: slurmctld running (head)
   ansible.builtin.systemd:
     name: slurmctld
     enabled: true
     state: started
-  when: inventory_hostname == tt_head
+  when: inventory_hostname == pihpc_head
 
 - name: slurmd running (vis + compute)
   ansible.builtin.systemd:
@@ -70,8 +70,8 @@
     dest: /etc/openmpi/openmpi-mca-params.conf
     mode: "0644"
     content: |
-      # Managed by Ansible (Tiny Titan): keep MPI traffic on the cluster network
+      # Managed by Ansible (PiHPC): keep MPI traffic on the cluster network
       btl = self,vader,tcp
-      btl_tcp_if_include = {{ tt_cluster_subnet }}
-      oob_tcp_if_include = {{ tt_cluster_subnet }}
+      btl_tcp_if_include = {{ pihpc_cluster_subnet }}
+      oob_tcp_if_include = {{ pihpc_cluster_subnet }}
   failed_when: false

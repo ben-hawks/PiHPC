@@ -1,8 +1,8 @@
-# Managed by Ansible (Tiny Titan): Slurm configuration for {{ tt_cluster_name }}
+# Managed by Ansible (PiHPC): Slurm configuration for {{ pihpc_cluster_name }}
 # Modelled on NERSC Perlmutter: users pick a QOS (-q) and a constraint (-C);
 # job_submit.lua maps the constraint to a partition and applies policy.
-ClusterName={{ tt_cluster_name }}
-SlurmctldHost={{ tt_head }}({{ tt_head_ip }})
+ClusterName={{ pihpc_cluster_name }}
+SlurmctldHost={{ pihpc_head }}({{ pihpc_head_ip }})
 
 AuthType=auth/munge
 CredType=cred/munge
@@ -30,7 +30,7 @@ JobAcctGatherFrequency=30
 SchedulerType=sched/backfill
 SelectType=select/cons_tres
 SelectTypeParameters=CR_Core_Memory
-DefMemPerCPU={{ tt_slurm_def_mem_per_cpu }}
+DefMemPerCPU={{ pihpc_slurm_def_mem_per_cpu }}
 JobSubmitPlugins=lua
 MpiDefault=pmix
 PriorityType=priority/multifactor
@@ -49,7 +49,7 @@ InactiveLimit=0
 Licenses=display:1
 
 # --- accounting -------------------------------------------------------------
-{% if tt_slurm_accounting %}
+{% if pihpc_slurm_accounting %}
 AccountingStorageType=accounting_storage/slurmdbd
 AccountingStorageHost=slurmdb
 AccountingStorageEnforce=associations,limits,qos,safe
@@ -60,22 +60,22 @@ AccountingStorageType=accounting_storage/none
 JobCompType=jobcomp/none
 
 # --- node health ------------------------------------------------------------
-HealthCheckProgram=/usr/local/sbin/tt-nodecheck
+HealthCheckProgram=/usr/local/sbin/pihpc-nodecheck
 HealthCheckInterval=300
 HealthCheckNodeState=ANY,CYCLE
 
 # --- nodes --------------------------------------------------------------------
 {% macro node_line(host, feature) -%}
-{%- set cpus = hostvars[host].tt_slurm_cpus | default(4) | int -%}
-{%- set mem = hostvars[host].tt_slurm_mem | default(906) | int -%}
-NodeName={{ host }} NodeAddr={{ hostvars[host].tt_ip }} CPUs={{ cpus }} Boards=1 SocketsPerBoard=1 CoresPerSocket={{ cpus }} ThreadsPerCore=1 RealMemory={{ mem - 16 }} MemSpecLimit={{ tt_slurm_os_reserved_mb }} Features={{ feature }} State=UNKNOWN
+{%- set cpus = hostvars[host].pihpc_slurm_cpus | default(4) | int -%}
+{%- set mem = hostvars[host].pihpc_slurm_mem | default(906) | int -%}
+NodeName={{ host }} NodeAddr={{ hostvars[host].pihpc_ip }} CPUs={{ cpus }} Boards=1 SocketsPerBoard=1 CoresPerSocket={{ cpus }} ThreadsPerCore=1 RealMemory={{ mem - 16 }} MemSpecLimit={{ pihpc_slurm_os_reserved_mb }} Features={{ feature }} State=UNKNOWN
 {%- endmacro %}
 {% for host in (groups['compute'] + groups['vis']) | unique %}
 {{ node_line(host, ((['cpu'] if host in groups['compute'] else []) + (['vis'] if host in groups['vis'] else [])) | join(',')) }}
 {% endfor %}
 
 # --- partitions (users don't name these; job_submit.lua picks one) ----------
-{% set user_qos = (tt_slurm_qos | map(attribute='name') | list) | join(',') %}
+{% set user_qos = (pihpc_slurm_qos | map(attribute='name') | list) | join(',') %}
 PartitionName=cpu Nodes={{ groups['compute'] | join(',') }} Default=YES MaxTime=04:00:00 State=UP AllowQos={{ user_qos }}
 {% if groups['vis'] | length > 0 %}
 PartitionName=vis Nodes={{ groups['vis'] | join(',') }} Default=NO MaxTime=04:00:00 State=UP AllowQos={{ user_qos }}

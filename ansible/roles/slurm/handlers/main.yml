@@ -13,7 +13,7 @@
   ansible.builtin.systemd:
     name: slurmctld
     state: restarted
-  when: inventory_hostname == tt_head
+  when: inventory_hostname == pihpc_head
 
 - name: Restart slurmd
   ansible.builtin.systemd:

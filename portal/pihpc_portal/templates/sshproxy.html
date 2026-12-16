@@ -16,14 +16,14 @@
   {% if private_key %}
   <h3>Private key <span class="muted small">(generated for you; shown once, not stored on the server)</span></h3>
   <textarea id="privkey" readonly rows="8">{{ private_key }}</textarea>
-  <p><button type="button" data-download="tinytitan" data-source="privkey">Download private key</button></p>
+  <p><button type="button" data-download="pihpc" data-source="privkey">Download private key</button></p>
   {% endif %}
   <h3>Certificate</h3>
   <textarea id="cert" readonly rows="5">{{ result.certificate }}</textarea>
-  <p><button type="button" data-download="tinytitan-cert.pub" data-source="cert">Download certificate</button> <button type="button" class="secondary" data-copy="cert">Copy</button></p>
-  <pre class="block small">mv ~/Downloads/tinytitan ~/Downloads/tinytitan-cert.pub ~/.ssh/
-chmod 600 ~/.ssh/tinytitan
-ssh -i ~/.ssh/tinytitan {{ current_user }}@login01</pre>
+  <p><button type="button" data-download="pihpc-cert.pub" data-source="cert">Download certificate</button> <button type="button" class="secondary" data-copy="cert">Copy</button></p>
+  <pre class="block small">mv ~/Downloads/pihpc ~/Downloads/pihpc-cert.pub ~/.ssh/
+chmod 600 ~/.ssh/pihpc
+ssh -i ~/.ssh/pihpc {{ current_user }}@login01</pre>
 </section>
 {% else %}
 <div class="grid two">
@@ -39,11 +39,11 @@ ssh -i ~/.ssh/tinytitan {{ current_user }}@login01</pre>
   </section>
   <section class="panel">
     <h2>Command-line client</h2>
-    <p>The <a href="{{ url_for('sshproxy_script') }}">sshproxy.sh</a> script does the same from your laptop: it creates a key locally, sends only the public key with your credentials over HTTPS, and saves <code>~/.ssh/tinytitan</code> and <code>~/.ssh/tinytitan-cert.pub</code>.</p>
-    <pre class="block small">curl -fsSO --cacert tinytitan-ca.crt https://portal/sshproxy.sh
+    <p>The <a href="{{ url_for('sshproxy_script') }}">sshproxy.sh</a> script does the same from your laptop: it creates a key locally, sends only the public key with your credentials over HTTPS, and saves <code>~/.ssh/pihpc</code> and <code>~/.ssh/pihpc-cert.pub</code>.</p>
+    <pre class="block small">curl -fsSO --cacert pihpc-ca.crt https://portal/sshproxy.sh
 chmod +x sshproxy.sh
 ./sshproxy.sh -u {{ current_user }}
-ssh -i ~/.ssh/tinytitan {{ current_user }}@login01</pre>
+ssh -i ~/.ssh/pihpc {{ current_user }}@login01</pre>
     {% if not mfa %}<div class="banner warn">You have not enrolled MFA. <a href="{{ url_for('account') }}#mfa">Enroll now</a>.</div>{% endif %}
   </section>
 </div>

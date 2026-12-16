@@ -14,6 +14,6 @@
    "state": {"current": ["COMPLETED"], "reason": "None"},
    "time": {"elapsed": 300, "end": 1730000300, "start": 1730000000, "submission": 1729999999, "limit": {"set": false, "infinite": true, "number": 0}},
    "het": {"job_id": {"set": true, "infinite": false, "number": 2000}, "job_offset": {"set": true, "infinite": false, "number": 0}},
-   "user": "ttdemo", "allocation_nodes": 1}
+   "user": "pihpc_demo", "allocation_nodes": 1}
  ]
 }

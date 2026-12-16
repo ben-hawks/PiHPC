@@ -1,4 +1,4 @@
-"""Tiny Titan web portal (status page, user self-service, admin panel)."""
+"""PiHPC web portal (status page, user self-service, admin panel)."""
 
 import datetime
 import functools
@@ -17,7 +17,7 @@ from .helper import AdminHelper, RateLimiter
 
 __version__ = "1.0.0"
 
-log = logging.getLogger("ttportal")
+log = logging.getLogger("pihpc_portal")
 
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
        "connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; "
@@ -29,7 +29,7 @@ def create_app(config=None, start_collector=True):
     app = Flask(__name__)
     app.config.update(
         SECRET_KEY=cfg.read_secret(),
-        SESSION_COOKIE_NAME="ttportal_session",
+        SESSION_COOKIE_NAME="pihpc_portal_session",
         SESSION_COOKIE_SECURE=cfg.getbool("cookie_secure"),
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Strict",
@@ -42,7 +42,7 @@ def create_app(config=None, start_collector=True):
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=proxies, x_proto=proxies,
                                 x_host=proxies, x_port=proxies, x_prefix=proxies)
 
-    app.ttcfg = cfg
+    app.pihpc_cfg = cfg
     app.collector = Collector(cfg)
     app.directory = Directory(cfg)
     app.helper = AdminHelper(cfg)
@@ -107,7 +107,7 @@ def create_app(config=None, start_collector=True):
             "csrf_token": session.get("csrf", ""),
             "current_user": g.get("user"),
             "is_admin": g.get("is_admin", False),
-            "cluster_name": cfg.cluster.get("cluster_name", "tinytitan"),
+            "cluster_name": cfg.cluster.get("cluster_name", "pihpc"),
             "portal_title": cfg.get("portal_title"),
             "version": __version__,
         }
@@ -140,7 +140,7 @@ def admin_required(fn):
 
 
 def helper_call(sub, ok_message=None, **args):
-    """Call tt-admin as the current user; flash the outcome. Returns result or None."""
+    """Call pihpc-admin as the current user; flash the outcome. Returns result or None."""
     from flask import current_app
     try:
         res = current_app.helper.call(sub, g.user, **args)

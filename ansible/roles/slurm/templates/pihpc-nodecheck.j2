@@ -1,5 +1,5 @@
 #!/bin/bash
-# Managed by Ansible (Tiny Titan): Slurm HealthCheckProgram.
+# Managed by Ansible (PiHPC): Slurm HealthCheckProgram.
 # Drains this node when it is unhealthy and resumes it once it recovers
 # (only if it was drained by this script).
 set -u
@@ -18,12 +18,12 @@ fi
 # SoC temperature
 if [[ -r /sys/class/thermal/thermal_zone0/temp ]]; then
     temp=$(( $(cat /sys/class/thermal/thermal_zone0/temp) / 1000 ))
-    (( temp >= {{ tt_healthcheck_max_temp_c }} )) && problems+=("temperature ${temp}C")
+    (( temp >= {{ pihpc_healthcheck_max_temp_c }} )) && problems+=("temperature ${temp}C")
 fi
 
 # Shared file systems mounted
-{% if inventory_hostname != tt_head %}
-for fs in {{ tt_path_homes }} {{ tt_path_scratch }} {{ tt_path_software }}; do
+{% if inventory_hostname != pihpc_head %}
+for fs in {{ pihpc_path_homes }} {{ pihpc_path_scratch }} {{ pihpc_path_software }}; do
     timeout 10 stat -t "$fs/." >/dev/null 2>&1 || problems+=("$fs unavailable")
 done
 {% endif %}
@@ -33,12 +33,12 @@ systemctl is-active --quiet munge || problems+=("munge down")
 
 reason=$(scontrol show node "$node" -o 2>/dev/null | grep -o 'Reason=[^=]*' | sed 's/Reason=//; s/ [A-Za-z]*$//')
 if (( {% raw %}${#problems[@]}{% endraw %} )); then
-    msg="tt-nodecheck: $(IFS=', '; echo "${problems[*]}")"
-    logger -t tt-nodecheck "draining $node: $msg"
+    msg="pihpc-nodecheck: $(IFS=', '; echo "${problems[*]}")"
+    logger -t pihpc-nodecheck "draining $node: $msg"
     scontrol update nodename="$node" state=drain reason="$msg"
     exit 1
-elif [[ "$reason" == tt-nodecheck:* ]]; then
-    logger -t tt-nodecheck "$node healthy again, resuming"
+elif [[ "$reason" == pihpc-nodecheck:* ]]; then
+    logger -t pihpc-nodecheck "$node healthy again, resuming"
     scontrol update nodename="$node" state=resume
 fi
 exit 0

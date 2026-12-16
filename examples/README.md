@@ -1,4 +1,4 @@
-# Tiny Titan example jobs
+# PiHPC example jobs
 
 A starter catalogue of real HPC workloads, sized for a cluster of Raspberry Pi 3B+ nodes
 (4 cores, 1 GB RAM each) and written the way you would run them on **NERSC Perlmutter**:
@@ -68,7 +68,7 @@ less README.md
   #SBATCH -t 00:10:00         # wall-clock limit
   ##SBATCH -A m0001           # project to charge: remove one '#' and use YOUR project
   ```
-  Without `-A`, jobs are charged to your default project (see `tt-projects` / `sshare`).
+  Without `-A`, jobs are charged to your default project (see `pihpc-projects` / `sshare`).
 * **Launcher.** Use `srun`, never `mpirun`/`mpiexec`. Slurm starts the ranks through PMIx
   and binds them to cores (`--cpu-bind=cores`).
 * **Hybrid jobs** set `OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK`, and keep ranks × threads ≤ 4 per node.
@@ -101,5 +101,5 @@ they are finished.
 * Smoke test: for each example, `make` (if there is a Makefile), `sbatch <script>` (for
   bio-variants: `./pipeline.sh`; for pi-scaling: `./scale.sh`), wait, then `./check.sh`.
 
-All code written for Tiny Titan is MIT-licensed (`LICENSE-EXAMPLES`). Third-party
+All code written for PiHPC is MIT-licensed (`LICENSE-EXAMPLES`). Third-party
 programs keep their own licenses (see each README and RESEARCH.md).

@@ -6,7 +6,7 @@
 
 - name: Package list (roles + example catalogue)
   ansible.builtin.copy:
-    dest: /var/tmp/tt-stage-packages.txt
+    dest: /var/tmp/pihpc-stage-packages.txt
     mode: "0644"
     content: |
       {{ lookup('ansible.builtin.file', playbook_dir ~ '/files/packages.txt') }}
@@ -14,29 +14,29 @@
 
 - name: Staging script
   ansible.builtin.template:
-    src: tt-stage-repo.j2
-    dest: /usr/local/sbin/tt-stage-repo
+    src: pihpc-stage-repo.j2
+    dest: /usr/local/sbin/pihpc-stage-repo
     mode: "0755"
 
 - name: Download packages and their full dependency closure, then sign the repo
   ansible.builtin.command:
-    cmd: /usr/local/sbin/tt-stage-repo /var/tmp/tt-stage-packages.txt
-  register: tt_stage
-  changed_when: "'added' in tt_stage.stdout"
+    cmd: /usr/local/sbin/pihpc-stage-repo /var/tmp/pihpc-stage-packages.txt
+  register: pihpc_stage
+  changed_when: "'added' in pihpc_stage.stdout"
 
 - name: Staging summary
   ansible.builtin.debug:
-    msg: "{{ tt_stage.stdout_lines[-3:] }}"
+    msg: "{{ pihpc_stage.stdout_lines[-3:] }}"
 
 - name: Read the repository signing key
   ansible.builtin.slurp:
-    src: /srv/tinytitan/repo/tinytitan.asc
-  register: tt_repo_key
+    src: /srv/pihpc/repo/pihpc.asc
+  register: pihpc_repo_key
 
 - name: Keep the public signing key on the controller (distributed by the common role)
   ansible.builtin.copy:
-    dest: "{{ tt_secrets_dir }}/repo-signing.asc"
-    content: "{{ tt_repo_key.content | b64decode }}"
+    dest: "{{ pihpc_secrets_dir }}/repo-signing.asc"
+    content: "{{ pihpc_repo_key.content | b64decode }}"
     mode: "0644"
   delegate_to: localhost
   become: false

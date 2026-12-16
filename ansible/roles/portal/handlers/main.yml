@@ -1,7 +1,7 @@
 ---
-- name: Restart ttportal
+- name: Restart pihpc_portal
   ansible.builtin.systemd:
-    name: ttportal
+    name: pihpc_portal
     state: restarted
     daemon_reload: true
 

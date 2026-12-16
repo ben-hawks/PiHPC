@@ -25,12 +25,12 @@ plays them on the display node. See [CREDITS.md](CREDITS.md).
 | [`hardware/3d/`](hardware/3d/) | 3D-printed parts (stack bases, switch clamps, SD box, optional blade racks) |
 | [`examples/`](examples/) | 14 example jobs across domains (MPI, HPL, CFD, MD, DFT, genomics, ML, I/O) |
 | [`portal/`](portal/) | the web portal: status dashboard, My account, admin panel; [`portal/DEPLOY.md`](portal/DEPLOY.md) |
-| [`tools/`](tools/) | `tt-admin` (the portal's root helper), `sshproxy.sh`, `check-packages.py` |
+| [`tools/`](tools/) | `pihpc-admin` (the portal's root helper), `sshproxy.sh`, `check-packages.py` |
 | [`legacy/`](legacy/) | the original Tiny Titan bash scripts, kept for reference (they target Raspbian Wheezy) |
 
-Internal names still carry the Tiny Titan prefix: Ansible variables are `tt_*`, configuration lives
-in `/etc/tinytitan`, and the helper is `tt-admin`. A rename to `pihpc` is planned. Until then,
-the commands below use the current names.
+Configuration lives in `/etc/pihpc`. Internal names use the `pihpc` prefix: the Ansible variables
+(`pihpc_*`), the helper commands (`pihpc-admin`, `pihpc-nodecheck`, `pihpc-kiosk`), the service
+accounts (`pihpc_portal`, `pihpc_demo`) and the admin group (`pihpc_admins`).
 
 ## What you need
 
@@ -62,7 +62,7 @@ In Imager's OS customisation, set:
 | Setting           | Value                                                            |
 |-------------------|------------------------------------------------------------------|
 | Hostname          | `head01`, `login01`, `nid0001`, … exactly as in the inventory    |
-| Username/password | `sysadmin` (this is `tt_admin_user`) and a strong password       |
+| Username/password | `sysadmin` (this is `pihpc_admin_user`) and a strong password       |
 | SSH               | enabled, **public-key only**, with your controller's public key  |
 | Wireless LAN      | head node only, if it uses Wi-Fi as its uplink                   |
 
@@ -71,16 +71,16 @@ Label each card and board with its hostname. On the road, a node's identity is i
 
 ## 2. Choose a network mode
 
-Set `tt_network_mode` in [`ansible/group_vars/all.yml`](ansible/group_vars/all.yml):
+Set `pihpc_network_mode` in [`ansible/group_vars/all.yml`](ansible/group_vars/all.yml):
 
 | Mode       | Use it when                                                                          |
 |------------|--------------------------------------------------------------------------------------|
 | `isolated` | *(default)* The cluster switch connects to nothing else. The head serves packages, DNS, time and provisioning DHCP. |
 | `gateway`  | The head has a second link (`wlan0` or a USB NIC) to the outside and NATs the cluster. |
-| `flat`     | Every Pi sits on an existing LAN that has a router. Set `tt_flat_gateway` and adjust the IPs. |
+| `flat`     | Every Pi sits on an existing LAN that has a router. Set `pihpc_flat_gateway` and adjust the IPs. |
 
 Check the other settings in `group_vars/all.yml` too: cluster name and domain, subnet, QOS limits,
-`tt_initial_admins` and `tt_initial_projects`.
+`pihpc_initial_admins` and `pihpc_initial_projects`.
 
 ## 3. Prepare the controller
 
@@ -96,7 +96,7 @@ git clone https://github.com/ben-hawks/PiHPC.git && cd PiHPC/ansible
 ansible-galaxy collection install -r requirements.yml -p collections
 ```
 
-The playbooks also need the demo sources next to the PiHPC checkout (`tt_sources_dir`):
+The playbooks also need the demo sources next to the PiHPC checkout (`pihpc_sources_dir`):
 
 ```bash
 git -C .. clone -b modernize https://github.com/ben-hawks/sph.git SPH && git -C .. clone -b modernize https://github.com/ben-hawks/pibrot.git PiBrot
@@ -111,11 +111,11 @@ Connect **only the head node** to the internet: Wi-Fi, or its Ethernet port on y
 Then run:
 
 ```bash
-ANSIBLE_HOST_KEY_CHECKING=false ansible-playbook stage.yml -e tt_bootstrap=true
+ANSIBLE_HOST_KEY_CHECKING=false ansible-playbook stage.yml -e pihpc_bootstrap=true
 ```
 
 This downloads every package the cluster will ever need, including the full dependency closure for
-the example jobs, into a signed apt repository at `/srv/tinytitan/repo` on the head. Re-run it
+the example jobs, into a signed apt repository at `/srv/pihpc/repo` on the head. Re-run it
 whenever you add packages or want updates.
 
 ## 5. Build the cluster
@@ -124,21 +124,21 @@ whenever you add packages or want updates.
    `gateway`), then run:
 
    ```bash
-   ANSIBLE_HOST_KEY_CHECKING=false ansible-playbook site.yml --limit head -e tt_bootstrap=true
+   ANSIBLE_HOST_KEY_CHECKING=false ansible-playbook site.yml --limit head -e pihpc_bootstrap=true
    ```
 
    The head now has its static address `10.10.0.1` and serves DNS, time and provisioning DHCP.
    In `isolated` mode it serves packages from its own repository.
 
 2. **Everything else.** Power on the other Pis on the cluster switch. The head hands each one its
-   reserved address by hostname, so they come up at `tt_ip`. Then run:
+   reserved address by hostname, so they come up at `pihpc_ip`. Then run:
 
    ```bash
    ANSIBLE_HOST_KEY_CHECKING=false ansible-playbook site.yml
    ```
 
-   In `flat` mode your router assigns the first addresses, so add `-e tt_bootstrap=true` to
-   reach the nodes by their mDNS names (`nid0001.local`) until they move to `tt_ip`.
+   In `flat` mode your router assigns the first addresses, so add `-e pihpc_bootstrap=true` to
+   reach the nodes by their mDNS names (`nid0001.local`) until they move to `pihpc_ip`.
 
 3. **Trust the cluster's host CA.** Every host key is now signed, so you can drop
    `ANSIBLE_HOST_KEY_CHECKING=false`:
@@ -149,7 +149,7 @@ whenever you add packages or want updates.
 
 `site.yml` is idempotent. Re-run it after any change to the inventory or `group_vars`.
 
-Use `--tags` / `--limit` for partial runs. Use `-e tt_upgrade=true` to upgrade every node, from the
+Use `--tags` / `--limit` for partial runs. Use `-e pihpc_upgrade=true` to upgrade every node, from the
 offline repository when `isolated`.
 
 ### Adding or replacing a node
@@ -166,8 +166,8 @@ node gets a new host certificate automatically.
 ## 6. First login
 
 1. Open `https://10.10.0.1/` (or `https://portal` from a cluster node). To avoid certificate
-   warnings, import the cluster CA (`/etc/tinytitan/ca.crt` on any node) into your browser. Sign in as an admin from
-   `tt_initial_admins`. The initial password is in `ansible/secrets/initial-password-<user>`, and
+   warnings, import the cluster CA (`/etc/pihpc/ca.crt` on any node) into your browser. Sign in as an admin from
+   `pihpc_initial_admins`. The initial password is in `ansible/secrets/initial-password-<user>`, and
    you must change it.
 2. Enroll MFA (TOTP) on the portal, then create users and projects in the admin panel.
 3. Users log in like on Perlmutter. Use the password plus the OTP:
@@ -183,7 +183,7 @@ node gets a new host certificate automatically.
    ```
 
    ```bash
-   ssh -i ~/.ssh/tinytitan alice@login01
+   ssh -i ~/.ssh/pihpc alice@login01
    ```
 
 4. Then work as you would on Perlmutter:

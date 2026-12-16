@@ -30,7 +30,7 @@ rng = random.Random(a.seed)
 # reference: ~41% GC like many bacteria
 ref = "".join(rng.choices("ACGT", weights=[0.295, 0.205, 0.205, 0.295], k=a.length))
 with open(os.path.join(a.outdir, "ref.fa"), "w") as f:
-    f.write(">chrT synthetic Tiny Titan genome\n")
+    f.write(">chrT synthetic PiHPC genome\n")
     for i in range(0, len(ref), 60):
         f.write(ref[i:i + 60] + "\n")
 

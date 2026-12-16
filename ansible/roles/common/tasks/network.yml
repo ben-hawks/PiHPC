@@ -4,34 +4,34 @@
 # asynchronously and we wait for the node to come back.
 - name: Cluster network connection
   community.general.nmcli:
-    conn_name: tt-cluster
-    ifname: "{{ tt_cluster_iface }}"
+    conn_name: pihpc-cluster
+    ifname: "{{ pihpc_cluster_iface }}"
     type: ethernet
-    ip4: "{{ tt_ip }}/{{ tt_cluster_prefix }}"
-    gw4: "{{ omit if (tt_network_mode == 'isolated' or (tt_network_mode == 'gateway' and inventory_hostname == tt_head))
-             else (tt_head_ip if tt_network_mode == 'gateway' else tt_flat_gateway) }}"
-    dns4: "{{ ['127.0.0.1'] if inventory_hostname == tt_head else [tt_head_ip] }}"
-    dns4_search: ["{{ tt_domain }}"]
+    ip4: "{{ pihpc_ip }}/{{ pihpc_cluster_prefix }}"
+    gw4: "{{ omit if (pihpc_network_mode == 'isolated' or (pihpc_network_mode == 'gateway' and inventory_hostname == pihpc_head))
+             else (pihpc_head_ip if pihpc_network_mode == 'gateway' else pihpc_flat_gateway) }}"
+    dns4: "{{ ['127.0.0.1'] if inventory_hostname == pihpc_head else [pihpc_head_ip] }}"
+    dns4_search: ["{{ pihpc_domain }}"]
     method6: disabled
     autoconnect: true
     state: present
-  register: tt_net
+  register: pihpc_net
 
 - name: Prefer the cluster connection over the default DHCP profile
   ansible.builtin.command:
-    cmd: nmcli connection modify tt-cluster connection.autoconnect-priority 100
+    cmd: nmcli connection modify pihpc-cluster connection.autoconnect-priority 100
   changed_when: false
 
 - name: Activate the cluster network (async, the SSH session may drop)  # noqa: no-handler
   ansible.builtin.shell:
-    cmd: sleep 2 && nmcli connection up tt-cluster
+    cmd: sleep 2 && nmcli connection up pihpc-cluster
   async: 60
   poll: 0
   changed_when: true
-  when: tt_net.changed
+  when: pihpc_net.changed
 
 - name: Wait for the node to come back on its cluster address  # noqa: no-handler
   ansible.builtin.wait_for_connection:
     delay: 10
     timeout: 180
-  when: tt_net.changed
+  when: pihpc_net.changed

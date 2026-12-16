@@ -1,0 +1,13 @@
+# Managed by Ansible (PiHPC)
+[Unit]
+Description=PiHPC kiosk wake-up on gamepad button
+
+[Service]
+ExecStart=/usr/local/sbin/pihpc-kiosk-wake
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

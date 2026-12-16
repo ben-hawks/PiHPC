@@ -3,13 +3,13 @@
 - name: Locate the kernel command line
   ansible.builtin.stat:
     path: /boot/firmware/cmdline.txt
-  register: tt_cmdline
+  register: pihpc_cmdline
 
 - name: Read the kernel command line
   ansible.builtin.slurp:
     src: /boot/firmware/cmdline.txt
-  register: tt_cmdline_raw
-  when: tt_cmdline.stat.exists
+  register: pihpc_cmdline_raw
+  when: pihpc_cmdline.stat.exists
 
 # Memory cgroups are needed for Slurm to confine jobs (ConstrainRAMSpace).
 - name: Enable the memory cgroup controller
@@ -17,10 +17,10 @@
     dest: /boot/firmware/cmdline.txt
     mode: "0755"
     content: >-
-      {{ ((tt_cmdline_raw.content | b64decode | trim).split()
+      {{ ((pihpc_cmdline_raw.content | b64decode | trim).split()
           | reject('match', '^cgroup_(disable|enable|memory)=')
           | list + ['cgroup_enable=memory', 'cgroup_memory=1']) | join(' ') }}{{ '\n' }}
-  when: tt_cmdline.stat.exists
+  when: pihpc_cmdline.stat.exists
   notify: Reboot
 
 - name: Compute nodes are headless; give the GPU the minimum memory
@@ -29,7 +29,7 @@
     regexp: '^gpu_mem='
     line: gpu_mem=16
   when:
-    - tt_cmdline.stat.exists
+    - pihpc_cmdline.stat.exists
     - inventory_hostname not in groups['vis']
   notify: Reboot
 
@@ -39,7 +39,7 @@
     regexp: '^dtoverlay=vc4-(f)?kms-v3d'
     line: dtoverlay=vc4-kms-v3d
   when:
-    - tt_cmdline.stat.exists
+    - pihpc_cmdline.stat.exists
     - inventory_hostname in groups['vis']
   notify: Reboot
 

@@ -4,7 +4,7 @@
   thing the portal ever does with a user's password).
 * Read-only lookups (user lists, group membership) use an anonymous bind, or a
   read-only bind DN if ``ldap.bind_dn`` / ``ldap.bind_password_file`` are set
-  in cluster.json. All writes go through tt-admin, never through here.
+  in cluster.json. All writes go through pihpc-admin, never through here.
 """
 
 import os
@@ -181,7 +181,7 @@ class Directory:
     def is_admin(self, user):
         def load():
             flt = "(&(objectClass=posixGroup)(cn=%s)(memberUid=%s))" % (
-                escape_filter_chars(self.cfg.cluster.get("admin_group", "ttadmin")),
+                escape_filter_chars(self.cfg.cluster.get("admin_group", "pihpc_admins")),
                 escape_filter_chars(user))
             return bool(self._search(self.cfg.groups_base, flt, ["cn"]))
         return self._cached("admin:" + user, 30, load)

@@ -1,4 +1,4 @@
-# Managed by Ansible (Tiny Titan)
+# Managed by Ansible (PiHPC)
 127.0.0.1	localhost
 ::1		localhost ip6-localhost ip6-loopback
 ff02::1		ip6-allnodes
@@ -6,6 +6,6 @@ ff02::2		ip6-allrouters
 
 # Cluster nodes
 {% for host in groups['all'] | sort %}
-{{ hostvars[host].tt_ip }}	{{ host }}.{{ tt_domain }} {{ host }}{% if host == tt_head %} {% for alias in tt_service_aliases %}{{ alias }}.{{ tt_domain }} {{ alias }} {% endfor %}{% endif %}
+{{ hostvars[host].pihpc_ip }}	{{ host }}.{{ pihpc_domain }} {{ host }}{% if host == pihpc_head %} {% for alias in pihpc_service_aliases %}{{ alias }}.{{ pihpc_domain }} {{ alias }} {% endfor %}{% endif %}
 
 {% endfor %}

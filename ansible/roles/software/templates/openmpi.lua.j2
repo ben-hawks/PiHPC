@@ -1,15 +1,15 @@
--- Managed by Ansible (Tiny Titan)
+-- Managed by Ansible (PiHPC)
 help([[
-Open MPI {{ tt_mpi_version }} (Debian package) with PMIx.
+Open MPI {{ pihpc_mpi_version }} (Debian package) with PMIx.
 Launch MPI programs with srun, as on Perlmutter:
     srun -n 8 ./a.out
 Compile with mpicc / mpicxx / mpifort.
 ]])
 whatis("Name: Open MPI")
-whatis("Version: {{ tt_mpi_version }}")
+whatis("Version: {{ pihpc_mpi_version }}")
 whatis("Category: mpi")
 family("mpi")
-prepend_path("PATH", "{{ tt_path_software }}/mpi/openmpi/{{ tt_mpi_version }}/bin")
+prepend_path("PATH", "{{ pihpc_path_software }}/mpi/openmpi/{{ pihpc_mpi_version }}/bin")
 setenv("SLURM_MPI_TYPE", "pmix")
 setenv("MPICC", "mpicc")
 setenv("MPICXX", "mpicxx")

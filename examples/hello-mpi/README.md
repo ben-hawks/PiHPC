@@ -1,4 +1,4 @@
-# hello-mpi: your first Tiny Titan job
+# hello-mpi: your first PiHPC job
 
 **Domain:** MPI fundamentals · **Pattern:** multi-node MPI, `debug` QOS · **Size:** 2 nodes × 4 ranks · **Runtime:** < 1 minute
 
@@ -6,7 +6,7 @@
 
 A supercomputer is many ordinary computers ("nodes") connected by a network. A parallel
 program runs as many copies of itself, called *ranks*, and the copies cooperate by sending
-messages through MPI (the Message Passing Interface). On Tiny Titan, as on Perlmutter,
+messages through MPI (the Message Passing Interface). On PiHPC, as on Perlmutter,
 Slurm gives you the nodes and `srun` starts the ranks on them.
 
 ## What the job does

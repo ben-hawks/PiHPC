@@ -17,7 +17,7 @@
 ! error; total energy is (nearly) conserved - both are checked.
 !
 ! usage: swe [nx] [days] [outfile]     (defaults: 512 2.0 swe_h.pgm)
-! Written for Tiny Titan. License: MIT (see ../LICENSE-EXAMPLES).
+! Written for PiHPC. License: MIT (see ../LICENSE-EXAMPLES).
 program swe
   use mpi_f08
   implicit none

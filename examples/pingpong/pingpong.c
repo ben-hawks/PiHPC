@@ -8,7 +8,7 @@
  * shared-memory and Ethernet communication.
  *
  * usage: pingpong [max_bytes]          (default 4 MiB)
- * Written for Tiny Titan (inspired by the OSU Micro-Benchmarks osu_latency/osu_bw).
+ * Written for PiHPC (inspired by the OSU Micro-Benchmarks osu_latency/osu_bw).
  * License: MIT (see ../LICENSE-EXAMPLES).
  */
 #include <mpi.h>

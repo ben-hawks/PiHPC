@@ -10,7 +10,7 @@
 
 - name: Enable purge timer
   ansible.builtin.systemd:
-    name: tt-scratch-purge.timer
+    name: pihpc-scratch-purge.timer
     enabled: true
     state: started
     daemon_reload: true

@@ -1,4 +1,4 @@
-# Managed by Ansible (Tiny Titan): sshd policy for {{ inventory_hostname }}
+# Managed by Ansible (PiHPC): sshd policy for {{ inventory_hostname }}
 PermitRootLogin no
 MaxAuthTries 4
 LoginGraceTime 30
@@ -11,7 +11,7 @@ UsePAM yes
 
 HostCertificate /etc/ssh/ssh_host_ed25519_key-cert.pub
 # sshproxy certificates (24 h, signed by the cluster user CA)
-TrustedUserCAKeys /etc/ssh/tinytitan_user_ca.pub
+TrustedUserCAKeys /etc/ssh/pihpc_user_ca.pub
 HostbasedAuthentication yes
 IgnoreRhosts yes
 
@@ -28,12 +28,12 @@ AuthenticationMethods publickey hostbased
 # Cluster users cannot install their own long-lived keys: like NERSC, keys
 # come from sshproxy. Only the local admin account uses authorized_keys.
 AuthorizedKeysFile none
-Match User {{ tt_admin_user }}
+Match User {{ pihpc_admin_user }}
     AuthorizedKeysFile .ssh/authorized_keys
 {% if inventory_hostname in groups['login'] and inventory_hostname not in groups['head'] %}
 # The head pushes the MFA secrets file as root with one forced-command key
-Match User root Address {{ tt_head_ip }}
+Match User root Address {{ pihpc_head_ip }}
     PermitRootLogin forced-commands-only
-    AuthorizedKeysFile /etc/ssh/tt_oath_sync_keys
+    AuthorizedKeysFile /etc/ssh/pihpc_oath_sync_keys
     AuthenticationMethods publickey
 {% endif %}

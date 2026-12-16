@@ -1,20 +1,20 @@
 #!/bin/bash
-# Managed by Ansible (Tiny Titan): build the signed offline apt repository.
+# Managed by Ansible (PiHPC): build the signed offline apt repository.
 # Uses a private apt state, so it works even after the stock sources have
 # been disabled for isolated mode.
 set -euo pipefail
 list=$1
-repo=/srv/tinytitan/repo
-work=/var/tmp/tt-stage
-gnupg=/etc/tinytitan/repo-gnupg
+repo=/srv/pihpc/repo
+work=/var/tmp/pihpc-stage
+gnupg=/etc/pihpc/repo-gnupg
 mkdir -p "$repo/pool" "$work/lists/partial" "$work/archives/partial" "$work/sources.list.d"
 
-# Every source the system had, including ones we disabled (*.tt-disabled)
+# Every source the system had, including ones we disabled (*.pihpc-disabled)
 rm -f "$work"/sources.list.d/*
 for f in /etc/apt/sources.list /etc/apt/sources.list.d/*; do
     [[ -f "$f" ]] || continue
-    case "$f" in *tinytitan.sources) continue ;; esac
-    base=$(basename "${f%.tt-disabled}")
+    case "$f" in *pihpc.sources) continue ;; esac
+    base=$(basename "${f%.pihpc-disabled}")
     [[ "$base" == sources.list ]] && base=00-sources.list
     cp "$f" "$work/sources.list.d/$base"
 done
@@ -45,16 +45,16 @@ after=$(ls "$repo/pool" | wc -l)
 cd "$repo"
 dpkg-scanpackages --multiversion pool /dev/null > Packages 2>/dev/null
 gzip -9kf Packages
-apt-ftparchive -o APT::FTPArchive::Release::Origin="{{ tt_cluster_name }}" \
-    -o APT::FTPArchive::Release::Label="Tiny Titan offline" release . > Release
+apt-ftparchive -o APT::FTPArchive::Release::Origin="{{ pihpc_cluster_name }}" \
+    -o APT::FTPArchive::Release::Label="PiHPC offline" release . > Release
 if [[ ! -d "$gnupg" ]]; then
     install -d -m 700 "$gnupg"
     gpg --homedir "$gnupg" --batch --passphrase '' --quick-gen-key \
-        "{{ tt_cluster_name }} repository <root@{{ tt_head }}.{{ tt_domain }}>" ed25519 sign never
+        "{{ pihpc_cluster_name }} repository <root@{{ pihpc_head }}.{{ pihpc_domain }}>" ed25519 sign never
 fi
 gpg --homedir "$gnupg" --batch --yes --clearsign -o InRelease Release
 gpg --homedir "$gnupg" --batch --yes -abs -o Release.gpg Release
-gpg --homedir "$gnupg" --batch --armor --export > tinytitan.asc
+gpg --homedir "$gnupg" --batch --armor --export > pihpc.asc
 
 echo "requested: {% raw %}${#wanted[@]}{% endraw %} packages, closure: $(wc -l < "$work/real.txt") packages"
 echo "repository: $after .deb files ($((after - before)) added)"
