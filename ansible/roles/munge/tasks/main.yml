@@ -1,0 +1,43 @@
+---
+# munge authenticates every Slurm message; all nodes share one key.
+- name: munge
+  ansible.builtin.apt:
+    name: munge
+    state: present
+
+- name: Generate the cluster munge key (head)
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      set -eo pipefail
+      # text key (base64) so it survives being copied through Ansible
+      head -c 768 /dev/urandom | base64 -w0 > /etc/munge/munge.key.new
+      chown munge:munge /etc/munge/munge.key.new
+      chmod 0400 /etc/munge/munge.key.new
+      mv /etc/munge/munge.key.new /etc/tinytitan/munge.key.master
+    creates: /etc/tinytitan/munge.key.master
+  when: inventory_hostname == tt_head
+
+- name: Read the munge key
+  ansible.builtin.slurp:
+    src: /etc/tinytitan/munge.key.master
+  register: tt_munge_key
+  delegate_to: "{{ tt_head }}"
+  run_once: true
+  no_log: true
+
+- name: Install the munge key
+  ansible.builtin.copy:
+    dest: /etc/munge/munge.key
+    content: "{{ tt_munge_key.content | b64decode }}"
+    owner: munge
+    group: munge
+    mode: "0400"
+  no_log: true
+  notify: Restart munge
+
+- name: munge running
+  ansible.builtin.systemd:
+    name: munge
+    enabled: true
+    state: started

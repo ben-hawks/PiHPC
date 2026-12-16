@@ -1,0 +1,4 @@
+# Managed by Ansible (Tiny Titan): ship all logs to the central log server
+*.* action(type="omfwd" target="logs" port="514" protocol="tcp"
+           queue.type="LinkedList" queue.filename="fwd" queue.maxDiskSpace="50m"
+           queue.saveOnShutdown="on" action.resumeRetryCount="-1")

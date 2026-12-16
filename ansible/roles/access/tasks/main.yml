@@ -1,0 +1,62 @@
+---
+- name: Packages
+  ansible.builtin.apt:
+    name: "{{ ['openssh-server'] + (['libpam-oath', 'oathtool'] if inventory_hostname in groups['login'] else []) }}"
+    state: present
+
+- name: Login banner
+  ansible.builtin.copy:
+    dest: /etc/issue.net
+    mode: "0644"
+    content: |
+      {{ tt_cluster_name | upper }}: authorized users only. All activity may be monitored and logged.
+
+- name: sshd policy for this node's role
+  ansible.builtin.template:
+    src: sshd-tinytitan.conf.j2
+    dest: /etc/ssh/sshd_config.d/10-tinytitan.conf
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f /etc/ssh/sshd_config -E /dev/stderr -o Include=%s
+  notify: Restart sshd
+
+# Inside the cluster, users move between nodes with host-based authentication
+# (the hosts vouch for them), like most HPC sites; pam_slurm_adopt still
+# decides who may land on a compute node.
+- name: Cluster hosts trusted for host-based authentication
+  ansible.builtin.copy:
+    dest: /etc/ssh/shosts.equiv
+    mode: "0644"
+    content: |
+      {% for h in groups['all'] %}
+      {{ h }}
+      {{ h }}.{{ tt_domain }}
+      {% endfor %}
+
+- name: SSH client uses host-based authentication inside the cluster
+  ansible.builtin.copy:
+    dest: /etc/ssh/ssh_config.d/10-tinytitan.conf
+    mode: "0644"
+    content: |
+      # Managed by Ansible (Tiny Titan)
+      Host {{ groups['all'] | join(' ') }} *.{{ tt_domain }}
+          HostbasedAuthentication yes
+          EnableSSHKeysign yes
+          StrictHostKeyChecking yes
+
+- name: MFA on login nodes
+  ansible.builtin.import_tasks: mfa.yml
+  when: inventory_hostname in groups['login']
+
+- name: pam_slurm_adopt on compute nodes
+  ansible.builtin.import_tasks: adopt.yml
+  when: inventory_hostname in groups['compute']
+
+- name: Cluster admins (LDAP group) may use sudo on login and head nodes
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/20-ttadmin
+    mode: "0440"
+    content: |
+      # Managed by Ansible (Tiny Titan)
+      %{{ tt_admin_group }} ALL=(ALL:ALL) ALL
+    validate: visudo -cf %s
+  when: inventory_hostname in groups['login'] + groups['head']

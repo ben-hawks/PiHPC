@@ -1,0 +1,17 @@
+-- Managed by Ansible (Tiny Titan)
+help([[
+MPICH {{ tt_mpi_version }} (Debian package).
+This build uses its own Hydra launcher: inside a Slurm allocation run
+    mpiexec -n 8 ./a.out
+(Hydra discovers the allocation and starts processes through Slurm.)
+srun direct launch is only supported with the default openmpi module.
+]])
+whatis("Name: MPICH")
+whatis("Version: {{ tt_mpi_version }}")
+whatis("Category: mpi")
+family("mpi")
+prepend_path("PATH", "{{ tt_path_software }}/mpi/mpich/{{ tt_mpi_version }}/bin")
+setenv("SLURM_MPI_TYPE", "none")
+setenv("MPICC", "mpicc")
+setenv("MPICXX", "mpicxx")
+setenv("MPIFC", "mpifort")

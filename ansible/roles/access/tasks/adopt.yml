@@ -1,0 +1,25 @@
+---
+# Users can only ssh to a compute node while they have a job there; the
+# session is adopted into that job's cgroup (and dies with it).
+- name: Local admin and cluster admins bypass pam_slurm_adopt
+  ansible.builtin.copy:
+    dest: /etc/security/access-tinytitan.conf
+    mode: "0644"
+    content: |
+      # Managed by Ansible (Tiny Titan)
+      +:root {{ tt_admin_user }} ({{ tt_admin_group }}):ALL
+      -:ALL:ALL
+
+- name: sshd PAM stack with pam_slurm_adopt
+  ansible.builtin.template:
+    src: pam-sshd-compute.j2
+    dest: /etc/pam.d/sshd
+    mode: "0644"
+
+# pam_systemd moves sessions into user slices, which defeats adoption
+- name: Remove pam_systemd from sessions on compute nodes
+  ansible.builtin.lineinfile:
+    path: /etc/pam.d/common-session
+    regexp: '^(session\s+optional\s+pam_systemd\.so.*)$'
+    line: '# \1  (disabled for pam_slurm_adopt by Tiny Titan)'
+    backrefs: true

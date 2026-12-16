@@ -1,0 +1,124 @@
+---
+- name: Hostname
+  ansible.builtin.hostname:
+    name: "{{ inventory_hostname }}"
+    use: systemd
+
+- name: Cluster hosts file (nodes + service aliases)
+  ansible.builtin.template:
+    src: hosts.j2
+    dest: /etc/hosts
+    mode: "0644"
+
+# Pis have no RTC. On an isolated network nothing can tell a node the time
+# until chrony is set up, and apt rejects a repository whose Release file is
+# dated "in the future", so step the clock from the Ansible controller first.
+# Afterwards the head serves time (local stratum) and every node follows it.
+- name: Step the clock from the controller if it is off by more than 30 s (isolated)
+  ansible.builtin.command:
+    cmd: date -u -s "@{{ tt_controller_epoch }}"
+  vars:
+    tt_controller_epoch: "{{ lookup('ansible.builtin.pipe', 'date -u +%s') }}"
+  when:
+    - tt_network_mode == 'isolated'
+    - (tt_controller_epoch | int - ansible_date_time.epoch | int) | abs > 30
+  changed_when: true
+
+- name: Apt sources
+  ansible.builtin.import_tasks: apt.yml
+
+- name: Base packages
+  ansible.builtin.apt:
+    name: "{{ tt_base_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Upgrade every package from the configured repositories (-e tt_upgrade=true)
+  ansible.builtin.apt:
+    upgrade: dist
+    update_cache: true
+  when: tt_upgrade | default(false) | bool
+
+- name: Kernel or firmware update waiting for a reboot?
+  ansible.builtin.stat:
+    path: /run/reboot-required
+  register: tt_reboot_required
+
+- name: Schedule a reboot if an upgrade asked for one
+  ansible.builtin.debug:
+    msg: "{{ inventory_hostname }} will reboot at the end of the play"
+  when: tt_reboot_required.stat.exists
+  changed_when: true
+  notify: Reboot
+
+- name: Timezone
+  community.general.timezone:
+    name: "{{ tt_timezone }}"
+
+- name: Network
+  ansible.builtin.import_tasks: network.yml
+
+- name: Time sync (chrony client; the head is the cluster time source)
+  ansible.builtin.template:
+    src: chrony-client.conf.j2
+    dest: /etc/chrony/chrony.conf
+    mode: "0644"
+  when: inventory_hostname not in groups['head']
+  notify: Restart chrony
+
+- name: Kernel and boot settings
+  ansible.builtin.import_tasks: boot.yml
+
+- name: Hardening sysctls
+  ansible.builtin.template:
+    src: 90-tinytitan.conf.j2
+    dest: /etc/sysctl.d/90-tinytitan.conf
+    mode: "0644"
+  notify: Reload sysctl
+
+- name: Persistent journal
+  ansible.builtin.lineinfile:
+    path: /etc/systemd/journald.conf
+    regexp: '^#?Storage='
+    line: Storage=persistent
+  notify: Restart journald
+
+- name: Audit rules
+  ansible.builtin.template:
+    src: tinytitan.rules.j2
+    dest: /etc/audit/rules.d/tinytitan.rules
+    mode: "0640"
+  notify: Load audit rules
+
+- name: Forward logs to the head's log server
+  ansible.builtin.template:
+    src: rsyslog-forward.conf.j2
+    dest: /etc/rsyslog.d/90-forward.conf
+    mode: "0644"
+  when: inventory_hostname not in groups['head']
+  notify: Restart rsyslog
+
+- name: Lock the root password (admins use sudo from their own accounts)
+  ansible.builtin.user:
+    name: root
+    password_lock: true
+
+- name: Node exporter listens on the cluster network only
+  ansible.builtin.copy:
+    dest: /etc/default/prometheus-node-exporter
+    mode: "0644"
+    content: |
+      # Managed by Ansible (Tiny Titan)
+      ARGS="--web.listen-address={{ tt_ip }}:{{ tt_node_exporter_port }} --collector.systemd --no-collector.wifi"
+  notify: Restart node exporter
+
+- name: Automatic security updates (online modes only)
+  ansible.builtin.import_tasks: updates.yml
+
+- name: Services enabled
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop: [chrony, auditd, rsyslog, prometheus-node-exporter]

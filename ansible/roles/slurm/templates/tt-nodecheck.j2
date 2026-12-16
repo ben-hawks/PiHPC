@@ -1,0 +1,44 @@
+#!/bin/bash
+# Managed by Ansible (Tiny Titan): Slurm HealthCheckProgram.
+# Drains this node when it is unhealthy and resumes it once it recovers
+# (only if it was drained by this script).
+set -u
+node=$(hostname -s)
+problems=()
+
+# Raspberry Pi firmware: under-voltage / throttling right now (bits 0-3)
+if command -v vcgencmd >/dev/null 2>&1; then
+    t=$(vcgencmd get_throttled 2>/dev/null | cut -d= -f2)
+    if [[ -n "$t" ]]; then
+        (( t & 0x1 )) && problems+=("under-voltage")
+        (( t & 0x4 )) && problems+=("throttled")
+    fi
+fi
+
+# SoC temperature
+if [[ -r /sys/class/thermal/thermal_zone0/temp ]]; then
+    temp=$(( $(cat /sys/class/thermal/thermal_zone0/temp) / 1000 ))
+    (( temp >= {{ tt_healthcheck_max_temp_c }} )) && problems+=("temperature ${temp}C")
+fi
+
+# Shared file systems mounted
+{% if inventory_hostname != tt_head %}
+for fs in {{ tt_path_homes }} {{ tt_path_scratch }} {{ tt_path_software }}; do
+    timeout 10 stat -t "$fs/." >/dev/null 2>&1 || problems+=("$fs unavailable")
+done
+{% endif %}
+
+# Authentication service
+systemctl is-active --quiet munge || problems+=("munge down")
+
+reason=$(scontrol show node "$node" -o 2>/dev/null | grep -o 'Reason=[^=]*' | sed 's/Reason=//; s/ [A-Za-z]*$//')
+if (( {% raw %}${#problems[@]}{% endraw %} )); then
+    msg="tt-nodecheck: $(IFS=', '; echo "${problems[*]}")"
+    logger -t tt-nodecheck "draining $node: $msg"
+    scontrol update nodename="$node" state=drain reason="$msg"
+    exit 1
+elif [[ "$reason" == tt-nodecheck:* ]]; then
+    logger -t tt-nodecheck "$node healthy again, resuming"
+    scontrol update nodename="$node" state=resume
+fi
+exit 0

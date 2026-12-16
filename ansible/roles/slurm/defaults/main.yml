@@ -1,0 +1,3 @@
+---
+tt_slurm_os_reserved_mb: 200      # memory kept back for the OS on every node (MemSpecLimit)
+tt_slurm_def_mem_per_cpu: 150

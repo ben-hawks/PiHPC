@@ -1,0 +1,44 @@
+---
+# Build SPH / PiBrot from the controller's checkout (works offline) and
+# install into /global/common/software/<app>/<version> with a modulefile.
+- name: "{{ tt_app }}: version from the controller's git checkout"
+  ansible.builtin.set_fact:
+    tt_app_lc: "{{ tt_app | lower }}"
+    tt_app_src: "{{ tt_sources_dir }}/{{ tt_app }}"
+    tt_app_version: >-
+      {{ lookup('ansible.builtin.pipe', 'git -C ' ~ tt_sources_dir ~ '/' ~ tt_app ~ ' describe --always --dirty 2>/dev/null || echo local') }}
+
+- name: "{{ tt_app }}: copy sources"
+  ansible.posix.synchronize:
+    src: "{{ tt_app_src }}/"
+    dest: "/var/tmp/tt-build/{{ tt_app_lc }}/"
+    delete: true
+    rsync_opts: ["--exclude=.git", "--exclude=build", "--exclude=bin", "--exclude=blink1"]
+  register: tt_app_sync
+
+- name: "{{ tt_app }}: build and install"
+  ansible.builtin.command:
+    cmd: >-
+      make -j4 PLATFORM=kms CC=mpicc.openmpi
+      PREFIX={{ tt_path_software }}/{{ tt_app_lc }}/{{ tt_app_version }} install
+    chdir: "/var/tmp/tt-build/{{ tt_app_lc }}"
+    creates: "{{ omit if tt_app_sync.changed else tt_path_software ~ '/' ~ tt_app_lc ~ '/' ~ tt_app_version ~ '/bin/' ~ tt_app_lc }}"
+
+- name: "{{ tt_app }}: modulefile directory"
+  ansible.builtin.file:
+    path: "{{ tt_modulefiles }}/{{ tt_app_lc }}"
+    state: directory
+    mode: "0755"
+
+- name: "{{ tt_app }}: modulefile"
+  ansible.builtin.template:
+    src: demo_app.lua.j2
+    dest: "{{ tt_modulefiles }}/{{ tt_app_lc }}/{{ tt_app_version }}.lua"
+    mode: "0644"
+
+- name: "{{ tt_app }}: stable path for the kiosk"
+  ansible.builtin.file:
+    src: "{{ tt_path_software }}/{{ tt_app_lc }}/{{ tt_app_version }}"
+    dest: "{{ tt_path_software }}/{{ tt_app_lc }}/current"
+    state: link
+    force: true

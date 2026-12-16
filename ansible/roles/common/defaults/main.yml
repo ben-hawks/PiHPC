@@ -1,0 +1,24 @@
+---
+tt_timezone: Etc/UTC
+tt_base_packages:
+  - acl
+  - auditd
+  - audispd-plugins
+  - bash-completion
+  - chrony
+  - curl
+  - git
+  - htop
+  - jq
+  - less
+  - lsof
+  - man-db
+  - nano
+  - prometheus-node-exporter
+  - python3
+  - rsync
+  - rsyslog
+  - strace
+  - sudo
+  - tmux
+  - vim

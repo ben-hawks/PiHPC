@@ -1,0 +1,11 @@
+# Managed by Ansible (Tiny Titan): only cluster nodes may mount
+{% set clients = groups['all'] | reject('equalto', tt_head) | map('extract', hostvars, 'tt_ip') | list %}
+{% macro export(path, opts) -%}
+{{ path }} {% for ip in clients %}{{ ip }}({{ opts }}) {% endfor %}
+{%- endmacro %}
+{% if clients %}
+{{ export(tt_path_homes, 'rw,sync,root_squash,no_subtree_check,sec=sys') }}
+{{ export(tt_path_scratch, 'rw,async,root_squash,no_subtree_check,sec=sys') }}
+{{ export(tt_path_cfs, 'rw,sync,root_squash,no_subtree_check,sec=sys') }}
+{{ export(tt_path_software, 'ro,sync,root_squash,no_subtree_check,sec=sys') }}
+{% endif %}

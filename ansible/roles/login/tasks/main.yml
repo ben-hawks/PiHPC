@@ -1,0 +1,98 @@
+---
+# Environment every node shares ($SCRATCH, $CFS ...), then login-node policy.
+- name: Perlmutter-style environment variables
+  ansible.builtin.copy:
+    dest: /etc/profile.d/tinytitan.sh
+    mode: "0644"
+    content: |
+      # Managed by Ansible (Tiny Titan)
+      if [ "$(id -u)" -ge {{ tt_uid_min }} ]; then
+          u0=$(printf %.1s "$USER")
+          export SCRATCH={{ tt_path_scratch }}/$u0/$USER
+          export CFS={{ tt_path_cfs }}
+          export NERSC_HOST={{ tt_cluster_name }}   # some NERSC docs/scripts look for this
+          export TT_CLUSTER={{ tt_cluster_name }}
+      fi
+
+- name: Login node policy
+  when: inventory_hostname in groups['login']
+  block:
+    - name: Packages
+      ansible.builtin.apt:
+        name: [fail2ban]
+        state: present
+
+    - name: fail2ban for sshd
+      ansible.builtin.copy:
+        dest: /etc/fail2ban/jail.d/tinytitan.conf
+        mode: "0644"
+        content: |
+          # Managed by Ansible (Tiny Titan)
+          [sshd]
+          enabled = true
+          backend = systemd
+          maxretry = 5
+          findtime = 10m
+          bantime = 30m
+          ignoreip = 127.0.0.1/8 {{ groups['all'] | map('extract', hostvars, 'tt_ip') | join(' ') }}
+      notify: Restart fail2ban
+
+    - name: fail2ban running
+      ansible.builtin.systemd:
+        name: fail2ban
+        enabled: true
+        state: started
+
+    # Nobody gets to monopolise the login node (NERSC limits these too)
+    - name: Per-user resource limits on the login node
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/user-.slice.d/50-tinytitan.conf
+        mode: "0644"
+        content: |
+          # Managed by Ansible (Tiny Titan): applies to every user's login sessions
+          [Slice]
+          CPUQuota={{ tt_login_user_cpu_quota }}
+          MemoryMax={{ tt_login_user_memory_max }}
+          TasksMax=256
+      notify: Reload systemd
+
+    - name: Hide other users' processes (group 'proc' and admins can still see them)
+      ansible.builtin.group:
+        name: proc
+        system: true
+
+    - name: Mount /proc with hidepid
+      ansible.posix.mount:
+        src: proc
+        path: /proc
+        fstype: proc
+        opts: "defaults,hidepid=invisible,gid=proc"
+        state: mounted
+
+    - name: logind needs to see processes
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/systemd-logind.service.d/hidepid.conf
+        mode: "0644"
+        content: |
+          [Service]
+          SupplementaryGroups=proc
+      notify: Reload systemd
+
+    - name: Message of the day
+      ansible.builtin.template:
+        src: motd.j2
+        dest: /etc/motd
+        mode: "0644"
+
+    - name: Live status in the MOTD
+      ansible.builtin.template:
+        src: 50-tinytitan-status.j2
+        dest: /etc/update-motd.d/50-tinytitan-status
+        mode: "0755"
+
+    - name: NERSC-style helper commands
+      ansible.builtin.template:
+        src: "{{ item }}.j2"
+        dest: "/usr/local/bin/{{ item }}"
+        mode: "0755"
+      loop: [sqs, showquota]

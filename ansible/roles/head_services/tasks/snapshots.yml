@@ -1,0 +1,44 @@
+---
+# Nightly hard-link snapshots of /global/homes (7 kept), like the
+# .snapshots directories users find on real centre file systems.
+- name: Snapshot script
+  ansible.builtin.copy:
+    dest: /usr/local/sbin/tt-home-snapshot
+    mode: "0755"
+    content: |
+      #!/bin/bash
+      # Managed by Ansible (Tiny Titan): nightly snapshot of home directories
+      set -euo pipefail
+      src={{ tt_path_homes }}/
+      dst=/srv/tinytitan/snapshots
+      today=$(date +%F)
+      mkdir -p "$dst"
+      latest=$(ls -1d "$dst"/20* 2>/dev/null | tail -n1 || true)
+      rsync -aH --delete ${latest:+--link-dest="$latest"} "$src" "$dst/$today/"
+      ls -1d "$dst"/20* | head -n -7 | xargs -r rm -rf
+
+- name: Snapshot timer
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.name }}"
+    mode: "0644"
+    content: "{{ item.content }}"
+  loop:
+    - name: tt-home-snapshot.service
+      content: |
+        [Unit]
+        Description=Tiny Titan home directory snapshot
+        [Service]
+        Type=oneshot
+        Nice=19
+        IOSchedulingClass=idle
+        ExecStart=/usr/local/sbin/tt-home-snapshot
+    - name: tt-home-snapshot.timer
+      content: |
+        [Unit]
+        Description=Nightly home directory snapshot
+        [Timer]
+        OnCalendar=*-*-* 02:30
+        Persistent=true
+        [Install]
+        WantedBy=timers.target
+  notify: Enable snapshot timer

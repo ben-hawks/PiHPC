@@ -1,0 +1,46 @@
+---
+# The vis node shows SPH / PiBrot full screen (KMS, no desktop). The demos are
+# ordinary Slurm jobs submitted by the ttdemo service account, so they show up
+# in squeue next to everyone else's work and queue behind it if the machine is busy.
+- name: Packages
+  ansible.builtin.apt:
+    name: [python3-evdev]
+    state: present
+
+- name: Demo account may use the display and input devices
+  ansible.builtin.command:
+    cmd: gpasswd -a {{ tt_demo_user }} {{ item }}
+  loop: [video, render, input]
+  register: tt_gpasswd
+  changed_when: "'Adding' in tt_gpasswd.stdout"
+  failed_when: tt_gpasswd.rc != 0 and 'already a member' not in tt_gpasswd.stderr
+
+- name: Kiosk launcher
+  ansible.builtin.template:
+    src: tt-kiosk.j2
+    dest: /usr/local/bin/tt-kiosk
+    mode: "0755"
+
+- name: Gamepad wake-up listener
+  ansible.builtin.template:
+    src: tt-kiosk-wake.j2
+    dest: /usr/local/sbin/tt-kiosk-wake
+    mode: "0755"
+
+- name: Services
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: "0644"
+  loop: [tt-kiosk.service, tt-kiosk-wake.service]
+  notify: Reload kiosk units
+
+- name: Flush unit reloads
+  ansible.builtin.meta: flush_handlers
+
+- name: Kiosk enabled at boot
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop: [tt-kiosk-wake.service, tt-kiosk.service]

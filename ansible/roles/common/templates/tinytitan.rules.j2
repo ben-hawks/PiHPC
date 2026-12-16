@@ -1,0 +1,21 @@
+## Managed by Ansible (Tiny Titan): audit rules
+## Identity and authentication configuration
+-w /etc/passwd -p wa -k identity
+-w /etc/group -p wa -k identity
+-w /etc/shadow -p wa -k identity
+-w /etc/sudoers -p wa -k privilege
+-w /etc/sudoers.d/ -p wa -k privilege
+-w /etc/ssh/sshd_config -p wa -k sshd
+-w /etc/ssh/sshd_config.d/ -p wa -k sshd
+-w /etc/pam.d/ -p wa -k pam
+-w /etc/sssd/ -p wa -k sssd
+-w /etc/tinytitan/ -p wa -k tinytitan
+## Scheduler configuration
+-w /etc/slurm/ -p wa -k slurm
+-w /etc/munge/ -p wa -k munge
+## Privilege use
+-a always,exit -F arch=b64 -S execve -F euid=0 -F auid>=1000 -F auid!=unset -k root-cmd
+-a always,exit -F arch=b32 -S execve -F euid=0 -F auid>=1000 -F auid!=unset -k root-cmd
+## Kernel modules
+-w /sbin/insmod -p x -k modules
+-w /sbin/modprobe -p x -k modules

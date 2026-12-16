@@ -1,0 +1,7 @@
+# Managed by Ansible (Tiny Titan): the head node is the only time source
+server ntp iburst minpoll 4 maxpoll 6
+# Raspberry Pis have no RTC: allow a large first correction after boot
+makestep 1.0 -1
+driftfile /var/lib/chrony/chrony.drift
+rtcsync
+logdir /var/log/chrony

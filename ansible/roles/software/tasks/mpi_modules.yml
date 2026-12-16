@@ -1,0 +1,42 @@
+---
+# Debian installs both MPIs side by side (mpicc.openmpi, mpicc.mpich...).
+# Each module puts a directory of plain-named symlinks first in PATH, so
+# `module load mpich` / `module swap mpich openmpi` behave as on a real system.
+- name: MPI versions
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: set -o pipefail; dpkg-query -W -f '${Version}' {{ item }} | sed 's/-.*//'
+  loop: [openmpi-bin, mpich]
+  register: tt_mpi_versions
+  changed_when: false
+
+- name: MPI shim directories
+  ansible.builtin.file:
+    path: "{{ tt_path_software }}/mpi/{{ item.0 }}/{{ item.1.stdout }}/bin"
+    state: directory
+    mode: "0755"
+  loop: "{{ ['openmpi', 'mpich'] | zip(tt_mpi_versions.results) | list }}"
+
+- name: MPI command symlinks
+  ansible.builtin.file:
+    src: "/usr/bin/{{ item.1 }}.{{ item.0.0 }}"
+    dest: "{{ tt_path_software }}/mpi/{{ item.0.0 }}/{{ item.0.1.stdout }}/bin/{{ item.1 }}"
+    state: link
+    force: true
+  loop: "{{ (['openmpi', 'mpich'] | zip(tt_mpi_versions.results) | list) | product(['mpicc', 'mpicxx', 'mpifort', 'mpif90', 'mpiexec', 'mpirun']) | list }}"
+
+- name: MPI modulefile directories
+  ansible.builtin.file:
+    path: "{{ tt_modulefiles }}/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: [openmpi, mpich]
+
+- name: MPI modulefiles
+  ansible.builtin.template:
+    src: "{{ item.0 }}.lua.j2"
+    dest: "{{ tt_modulefiles }}/{{ item.0 }}/{{ item.1.stdout }}.lua"
+    mode: "0644"
+  vars:
+    tt_mpi_version: "{{ item.1.stdout }}"
+  loop: "{{ ['openmpi', 'mpich'] | zip(tt_mpi_versions.results) | list }}"

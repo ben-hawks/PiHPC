@@ -1,0 +1,6 @@
+# ansible-galaxy collection install -r requirements.yml -p collections
+# (vendor the collections dir for fully offline controllers)
+collections:
+  - name: ansible.posix
+  - name: community.general
+  - name: community.mysql

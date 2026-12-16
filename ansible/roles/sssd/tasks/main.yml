@@ -1,0 +1,34 @@
+---
+- name: SSSD and NSS/PAM integration
+  ansible.builtin.apt:
+    name: [sssd-ldap, libnss-sss, libpam-sss, ldap-utils]
+    state: present
+
+- name: LDAP client defaults (for ldapsearch and friends)
+  ansible.builtin.copy:
+    dest: /etc/ldap/ldap.conf
+    mode: "0644"
+    content: |
+      # Managed by Ansible (Tiny Titan)
+      BASE    {{ tt_ldap_base_dn }}
+      URI     ldap://ldap.{{ tt_domain }}
+      TLS_CACERT /etc/tinytitan/ca.crt
+      TLS_REQCERT demand
+
+- name: sssd.conf
+  ansible.builtin.template:
+    src: sssd.conf.j2
+    dest: /etc/sssd/sssd.conf
+    mode: "0600"
+  notify: Restart sssd
+
+- name: Enable SSSD in PAM (no home creation; homes live on the NFS server)
+  ansible.builtin.command:
+    cmd: pam-auth-update --enable sss --disable mkhomedir
+  changed_when: false
+
+- name: sssd running
+  ansible.builtin.systemd:
+    name: sssd
+    enabled: true
+    state: started

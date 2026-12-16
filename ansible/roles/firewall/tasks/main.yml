@@ -1,0 +1,19 @@
+---
+- name: nftables
+  ansible.builtin.apt:
+    name: nftables
+    state: present
+
+- name: Firewall rules
+  ansible.builtin.template:
+    src: nftables.conf.j2
+    dest: /etc/nftables.conf
+    mode: "0600"
+    validate: nft -c -f %s
+  notify: Reload nftables
+
+- name: nftables enabled
+  ansible.builtin.systemd:
+    name: nftables
+    enabled: true
+    state: started

@@ -1,0 +1,32 @@
+# Managed by Ansible (Tiny Titan): sshd policy for {{ inventory_hostname }}
+PermitRootLogin no
+MaxAuthTries 4
+LoginGraceTime 30
+ClientAliveInterval 300
+ClientAliveCountMax 2
+X11Forwarding no
+PermitUserEnvironment no
+Banner /etc/issue.net
+UsePAM yes
+
+HostCertificate /etc/ssh/ssh_host_ed25519_key-cert.pub
+# sshproxy certificates (24 h, signed by the cluster user CA)
+TrustedUserCAKeys /etc/ssh/tinytitan_user_ca.pub
+HostbasedAuthentication yes
+IgnoreRhosts yes
+
+PasswordAuthentication no
+{% if inventory_hostname in groups['login'] %}
+# Login node: an sshproxy certificate, or password + one-time code
+KbdInteractiveAuthentication yes
+AuthenticationMethods publickey keyboard-interactive hostbased
+{% else %}
+KbdInteractiveAuthentication no
+AuthenticationMethods publickey hostbased
+{% endif %}
+
+# Cluster users cannot install their own long-lived keys: like NERSC, keys
+# come from sshproxy. Only the local admin account uses authorized_keys.
+AuthorizedKeysFile none
+Match User {{ tt_admin_user }}
+    AuthorizedKeysFile .ssh/authorized_keys

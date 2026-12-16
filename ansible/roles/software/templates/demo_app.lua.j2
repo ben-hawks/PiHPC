@@ -1,0 +1,13 @@
+-- Managed by Ansible (Tiny Titan)
+help([[
+{{ tt_app }} {{ tt_app_version }}: Tiny Titan interactive demo (MPI + OpenGL ES).
+Rank 0 renders on the visualization node; the other ranks compute.
+Run it as a heterogeneous job, e.g.:
+    srun -q interactive -C vis -n 1 -L display : -q interactive -C cpu -N 2 --ntasks-per-node=4 {{ tt_app_lc }}
+]])
+whatis("Name: {{ tt_app }}")
+whatis("Version: {{ tt_app_version }}")
+whatis("Category: demo")
+depends_on("openmpi")
+prepend_path("PATH", "{{ tt_path_software }}/{{ tt_app_lc }}/{{ tt_app_version }}/bin")
+setenv("TT_DATA_DIR", "{{ tt_path_software }}/{{ tt_app_lc }}/{{ tt_app_version }}/share/tinytitan/{{ tt_app_lc }}")

@@ -1,0 +1,41 @@
+---
+# Files in $SCRATCH not accessed for tt_scratch_purge_days are deleted, as on
+# Perlmutter. Users are told in the MOTD and the portal.
+- name: Purge script
+  ansible.builtin.copy:
+    dest: /usr/local/sbin/tt-scratch-purge
+    mode: "0755"
+    content: |
+      #!/bin/bash
+      # Managed by Ansible (Tiny Titan): purge old files from $SCRATCH
+      set -euo pipefail
+      days={{ tt_scratch_purge_days }}
+      find {{ tt_path_scratch }} -mindepth 3 -xdev -type f -atime +"$days" -mtime +"$days" \
+          -print -delete | logger -t tt-scratch-purge
+      find {{ tt_path_scratch }} -mindepth 3 -xdev -type d -empty -mtime +"$days" -delete
+
+- name: Purge timer
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.name }}"
+    mode: "0644"
+    content: "{{ item.content }}"
+  loop:
+    - name: tt-scratch-purge.service
+      content: |
+        [Unit]
+        Description=Tiny Titan scratch purge
+        [Service]
+        Type=oneshot
+        Nice=19
+        IOSchedulingClass=idle
+        ExecStart=/usr/local/sbin/tt-scratch-purge
+    - name: tt-scratch-purge.timer
+      content: |
+        [Unit]
+        Description=Daily scratch purge
+        [Timer]
+        OnCalendar=*-*-* 03:30
+        Persistent=true
+        [Install]
+        WantedBy=timers.target
+  notify: Enable purge timer

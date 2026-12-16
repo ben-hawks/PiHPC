@@ -1,0 +1,87 @@
+---
+# Tiny Titan: build the whole cluster.
+#
+#   ansible-playbook stage.yml        # once, with internet: fill the offline repo
+#   ansible-playbook site.yml -e tt_bootstrap=true   # first run (nodes found via mDNS)
+#   ansible-playbook site.yml         # every run after that (idempotent)
+#
+# Plays run in dependency order: base OS and network, then trust (PKI), then
+# identity, storage, scheduler, access controls, software, portal and kiosk.
+
+- name: Preflight checks
+  hosts: all
+  gather_facts: true
+  tags: [always]
+  tasks:
+    - name: All nodes run the same OS release and architecture
+      when: hostvars[tt_head].ansible_distribution_release is defined   # head may be outside --limit
+      ansible.builtin.assert:
+        that:
+          - ansible_distribution_release == hostvars[tt_head].ansible_distribution_release
+          - ansible_architecture == hostvars[tt_head].ansible_architecture
+        fail_msg: >-
+          {{ inventory_hostname }} runs {{ ansible_distribution_release }}/{{ ansible_architecture }}
+          but the head runs {{ hostvars[tt_head].ansible_distribution_release }}/{{ hostvars[tt_head].ansible_architecture }}.
+          Flash every node with the same Raspberry Pi OS image: software in
+          /global/common/software is built once and shared.
+    - name: Supported Raspberry Pi OS / Debian release
+      ansible.builtin.assert:
+        that: ansible_distribution_release in ['bookworm', 'trixie']
+        fail_msg: "Tiny Titan supports Raspberry Pi OS Bookworm and Trixie"
+
+- name: Base OS, network, time, logging
+  hosts: all
+  become: true
+  roles:
+    - common
+    - head_services   # no-op except on the head: DNS, NTP, log server, repo, nginx
+
+- name: Trust (internal CA, SSH host/user CAs)
+  hosts: all
+  become: true
+  roles: [pki]
+
+- name: Host firewalls
+  hosts: all
+  become: true
+  roles: [firewall]
+
+- name: Identity (OpenLDAP on the head, SSSD everywhere)
+  hosts: all
+  become: true
+  roles: [ldap_server, sssd]
+
+- name: Storage (NFS from the head)
+  hosts: all
+  become: true
+  roles: [nfs]
+
+- name: Scheduler (munge, slurmdbd, slurmctld, slurmd)
+  hosts: all
+  become: true
+  roles: [munge, slurm]
+
+- name: Access controls (SSH, MFA, pam_slurm_adopt, login node limits)
+  hosts: all
+  become: true
+  roles: [access, login]
+
+- name: Software stack (Lmod, MPI modules, demos, examples)
+  hosts: all
+  become: true
+  roles: [software]
+
+- name: Accounts, projects and Slurm associations
+  hosts: head
+  become: true
+  roles: [accounts]
+
+- name: Web portal
+  hosts: head
+  become: true
+  roles: [portal]
+
+- name: Demo kiosk on the vis node
+  hosts: vis
+  become: true
+  roles: [kiosk]

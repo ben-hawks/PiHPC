@@ -1,0 +1,53 @@
+#!/usr/bin/python3
+# Managed by Ansible (Tiny Titan): when the kiosk is not running (someone chose
+# "terminal" in the demo menu), pressing Guide or Start on a gamepad brings it back.
+import select
+import subprocess
+import time
+
+import evdev
+
+WAKE_BUTTONS = {evdev.ecodes.BTN_MODE, evdev.ecodes.BTN_START}
+
+
+def kiosk_active():
+    return subprocess.run(["systemctl", "is-active", "--quiet", "tt-kiosk"]).returncode == 0
+
+
+def gamepads():
+    pads = {}
+    for path in evdev.list_devices():
+        try:
+            dev = evdev.InputDevice(path)
+        except OSError:
+            continue
+        keys = dev.capabilities().get(evdev.ecodes.EV_KEY, [])
+        if evdev.ecodes.BTN_SOUTH in keys:
+            pads[dev.fd] = dev
+        else:
+            dev.close()
+    return pads
+
+
+def main():
+    pads, rescan = {}, 0.0
+    while True:
+        if time.monotonic() > rescan:
+            for dev in pads.values():
+                dev.close()
+            pads, rescan = gamepads(), time.monotonic() + 5
+        ready, _, _ = select.select(list(pads), [], [], 1.0)
+        for fd in ready:
+            try:
+                events = list(pads[fd].read())
+            except OSError:
+                rescan = 0
+                continue
+            for ev in events:
+                if ev.type == evdev.ecodes.EV_KEY and ev.value == 1 and ev.code in WAKE_BUTTONS:
+                    if not kiosk_active():
+                        subprocess.run(["systemctl", "start", "tt-kiosk"])
+
+
+if __name__ == "__main__":
+    main()

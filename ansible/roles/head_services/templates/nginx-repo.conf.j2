@@ -1,0 +1,17 @@
+# Managed by Ansible (Tiny Titan): offline package repository (cluster network only)
+server {
+    listen {{ tt_head_ip }}:80;
+    server_name repo repo.{{ tt_domain }};
+
+    location /tinytitan/ {
+        alias /srv/tinytitan/repo/;
+        autoindex on;
+        allow {{ tt_cluster_subnet }};
+        deny all;
+    }
+
+    # Everything else goes to HTTPS (the portal)
+    location / {
+        return 301 https://portal.{{ tt_domain }}$request_uri;
+    }
+}

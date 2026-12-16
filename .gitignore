@@ -1,0 +1,8 @@
+# Generated per-cluster secrets: CA keys, LDAP/MariaDB passwords, repo key
+ansible/secrets/
+# Vendored collections (ansible-galaxy collection install -p collections)
+ansible/collections/
+tests/rendered/
+__pycache__/
+*.pyc
+tests/secrets/

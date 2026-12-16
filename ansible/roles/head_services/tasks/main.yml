@@ -1,0 +1,81 @@
+---
+# Infrastructure services that live on the head node. Runs on every host so it
+# can be listed once in site.yml; everything is skipped on non-head nodes.
+- name: Head node services
+  when: inventory_hostname in groups['head']
+  block:
+    - name: Packages
+      ansible.builtin.apt:
+        name: [chrony, dnsmasq, nginx, rsyslog]
+        state: present
+
+    - name: Chrony serves time to the cluster
+      ansible.builtin.template:
+        src: chrony-server.conf.j2
+        dest: /etc/chrony/chrony.conf
+        mode: "0644"
+      notify: Restart chrony server
+
+    # (the head's clock is stepped from the controller in the common role)
+
+    - name: Internal DNS
+      ansible.builtin.template:
+        src: dnsmasq.conf.j2
+        dest: /etc/dnsmasq.d/tinytitan.conf
+        mode: "0644"
+      notify: Restart dnsmasq
+
+    - name: Central log server
+      ansible.builtin.template:
+        src: rsyslog-server.conf.j2
+        dest: /etc/rsyslog.d/10-server.conf
+        mode: "0644"
+      notify: Restart rsyslog server
+
+    - name: Rotate remote logs
+      ansible.builtin.copy:
+        dest: /etc/logrotate.d/tinytitan-remote
+        mode: "0644"
+        content: |
+          /var/log/remote/*/*.log {
+              weekly
+              rotate 8
+              compress
+              missingok
+              notifempty
+              sharedscripts
+              postrotate
+                  /usr/lib/rsyslog/rsyslog-rotate
+              endscript
+          }
+
+    - name: nginx base site (offline repo; the portal role adds the portal)
+      ansible.builtin.template:
+        src: nginx-repo.conf.j2
+        dest: /etc/nginx/sites-available/tinytitan-repo
+        mode: "0644"
+      notify: Reload nginx
+
+    - name: Enable repo site
+      ansible.builtin.file:
+        src: /etc/nginx/sites-available/tinytitan-repo
+        dest: /etc/nginx/sites-enabled/tinytitan-repo
+        state: link
+      notify: Reload nginx
+
+    - name: Remove the nginx default site
+      ansible.builtin.file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+      notify: Reload nginx
+
+    - name: Home directory snapshots
+      ansible.builtin.import_tasks: snapshots.yml
+      when: tt_home_snapshot | bool
+
+    - name: Services running
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+      loop: [chrony, dnsmasq, nginx, rsyslog]

@@ -1,0 +1,135 @@
+---
+# OpenLDAP on the head node: the cluster's single source of users and groups.
+- name: OpenLDAP server
+  when: inventory_hostname == tt_head
+  block:
+    - name: Preseed slapd (domain, organisation, admin password)
+      ansible.builtin.debconf:
+        name: slapd
+        question: "{{ item.q }}"
+        value: "{{ item.v }}"
+        vtype: "{{ item.t }}"
+      loop:
+        - {q: slapd/domain, v: "{{ tt_domain }}", t: string}
+        - {q: shared/organization, v: "{{ tt_cluster_name }}", t: string}
+        - {q: slapd/password1, v: "{{ tt_ldap_admin_password }}", t: password}
+        - {q: slapd/password2, v: "{{ tt_ldap_admin_password }}", t: password}
+        - {q: slapd/no_configuration, v: "false", t: boolean}
+      no_log: true
+
+    - name: Packages
+      ansible.builtin.apt:
+        name: [slapd, ldap-utils, python3-ldap]
+        state: present
+
+    - name: The admin password is available to tt-admin (root only)
+      ansible.builtin.copy:
+        dest: /etc/tinytitan/ldap-admin.secret
+        content: "{{ tt_ldap_admin_password }}"
+        mode: "0600"
+      no_log: true
+
+    - name: TLS directory
+      ansible.builtin.file:
+        path: /etc/ldap/tls
+        state: directory
+        owner: root
+        group: openldap
+        mode: "0750"
+
+    - name: TLS key and certificates for slapd
+      ansible.builtin.copy:
+        src: "/etc/tinytitan/pki/{{ item.src }}"
+        dest: "/etc/ldap/tls/{{ item.dest }}"
+        remote_src: true
+        owner: root
+        group: openldap
+        mode: "{{ item.mode }}"
+      loop:
+        - {src: head.key, dest: slapd.key, mode: "0640"}
+        - {src: head.crt, dest: slapd.crt, mode: "0644"}
+        - {src: ca.crt, dest: ca.crt, mode: "0644"}
+      notify: Restart slapd
+
+    - name: slapd running
+      ansible.builtin.systemd:
+        name: slapd
+        enabled: true
+        state: started
+
+    - name: Server configuration (TLS, require TLS for binds, logging)
+      community.general.ldap_attrs:
+        dn: cn=config
+        attributes:
+          olcTLSCACertificateFile: /etc/ldap/tls/ca.crt
+          olcTLSCertificateFile: /etc/ldap/tls/slapd.crt
+          olcTLSCertificateKeyFile: /etc/ldap/tls/slapd.key
+          olcTLSProtocolMin: "3.3"
+          olcLogLevel: stats
+        state: exact
+        server_uri: ldapi:///
+
+    # Anything but a local ldapi connection must use StartTLS before binding
+    - name: Require TLS for network clients
+      community.general.ldap_attrs:
+        dn: cn=config
+        attributes:
+          olcSecurity: tls=1
+        state: exact
+        server_uri: ldapi:///
+
+    - name: Database indexes
+      community.general.ldap_attrs:
+        dn: olcDatabase={1}mdb,cn=config
+        attributes:
+          olcDbIndex:
+            - objectClass eq
+            - cn,uid eq,sub
+            - uidNumber,gidNumber eq
+            - memberUid eq
+        state: exact
+        server_uri: ldapi:///
+
+    # Passwords are never readable; users may change their own; everything a
+    # login needs (posix attributes) is readable by authenticated and anonymous
+    # clients, as with NSS on any real cluster.
+    - name: Access control
+      community.general.ldap_attrs:
+        dn: olcDatabase={1}mdb,cn=config
+        attributes:
+          olcAccess:
+            - >-
+              {0}to attrs=userPassword
+              by dn.exact="{{ tt_ldap_admin_dn }}" write
+              by self =xw
+              by anonymous auth
+              by * none
+            - >-
+              {1}to attrs=shadowLastChange
+              by dn.exact="{{ tt_ldap_admin_dn }}" write
+              by self write
+              by * read
+            - >-
+              {2}to *
+              by dn.exact="gidNumber=0+uidNumber=0,cn=peercred,cn=external,cn=auth" manage
+              by dn.exact="{{ tt_ldap_admin_dn }}" write
+              by * read
+        ordered: true
+        state: exact
+        server_uri: ldapi:///
+
+    - name: Directory tree
+      community.general.ldap_entry:
+        dn: "{{ item.dn }}"
+        objectClass: "{{ item.oc }}"
+        attributes: "{{ item.attrs }}"
+        server_uri: ldapi:///
+        bind_dn: "{{ tt_ldap_admin_dn }}"
+        bind_pw: "{{ tt_ldap_admin_password }}"
+      loop:
+        - {dn: "ou=people,{{ tt_ldap_base_dn }}", oc: [organizationalUnit], attrs: {ou: people}}
+        - {dn: "ou=groups,{{ tt_ldap_base_dn }}", oc: [organizationalUnit], attrs: {ou: groups}}
+        - dn: "cn={{ tt_admin_group }},ou=groups,{{ tt_ldap_base_dn }}"
+          oc: [posixGroup]
+          attrs: {cn: "{{ tt_admin_group }}", gidNumber: "{{ tt_admin_group_gid }}", description: "Cluster administrators"}
+      no_log: true

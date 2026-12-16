@@ -1,0 +1,9 @@
+#!/bin/sh
+# Managed by Ansible (Tiny Titan): live cluster status at login
+command -v sinfo >/dev/null 2>&1 || exit 0
+nodes=$(timeout 5 sinfo -h -o '%F' 2>/dev/null)   # allocated/idle/other/total
+jobs_r=$(timeout 5 squeue -h -t R -o '%i' 2>/dev/null | wc -l)
+jobs_p=$(timeout 5 squeue -h -t PD -o '%i' 2>/dev/null | wc -l)
+[ -n "$nodes" ] || { echo " Scheduler status unavailable."; exit 0; }
+echo " Nodes (alloc/idle/other/total): $nodes    Jobs running: $jobs_r  pending: $jobs_p"
+echo

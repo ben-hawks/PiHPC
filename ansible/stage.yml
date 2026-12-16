@@ -1,0 +1,12 @@
+---
+# Fill the head node's offline package repository. Run once while the head
+# has internet access (and again whenever you add packages):
+#
+#   ansible-playbook stage.yml
+#
+# Afterwards the cluster can run with tt_network_mode=isolated: every node
+# installs only from http://repo/tinytitan, signed with the cluster's key.
+- name: Stage the offline repository on the head node
+  hosts: head
+  become: true
+  roles: [offline_repo]

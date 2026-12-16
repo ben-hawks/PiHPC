@@ -1,0 +1,15 @@
+
+  _____ _               _____ _ _
+ |_   _(_)_ __  _   _  |_   _(_) |_ __ _ _ __
+   | | | | '_ \| | | |   | | | | __/ _` | '_ \
+   | | | | | | | |_| |   | | | | || (_| | | | |
+   |_| |_|_| |_|\__, |   |_| |_|\__\__,_|_| |_|
+                |___/      {{ tt_cluster_name }} — a Raspberry Pi supercomputer
+
+ * You are on a LOGIN node. Build and submit here; run on compute nodes:
+       sbatch -C cpu -q debug job.sh        salloc -C cpu -q interactive -N 1 -t 30
+ * File systems:  $HOME (small, backed up)   $SCRATCH (fast, PURGED after {{ tt_scratch_purge_days }} days)
+                  $CFS/<project> (project space)
+ * Software:      module avail     module load sph      examples in {{ tt_path_software }}/examples
+ * Your queue:    sqs        Usage/projects: showquota, sshare        Portal: https://portal.{{ tt_domain }}
+

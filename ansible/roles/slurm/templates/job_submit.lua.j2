@@ -1,0 +1,69 @@
+--[[
+  Managed by Ansible (Tiny Titan): job submission policy, modelled on NERSC Perlmutter.
+
+  * Every job must request a node type with -C (cpu or vis); we map it to a partition.
+  * The QOS (-q) defaults to {{ tt_slurm_default_qos }}.
+  * Jobs get whole nodes (exclusive) unless they use the "shared" QOS.
+  * The "interactive" QOS is only for salloc / srun, not batch scripts.
+]]
+
+local DEFAULT_QOS = "{{ tt_slurm_default_qos }}"
+local CONSTRAINT_PARTITION = { cpu = "cpu", vis = "vis" }
+
+local function reject(msg)
+   slurm.log_user("Job submission failed: " .. msg)
+   return slurm.ERROR
+end
+
+function slurm_job_submit(job_desc, part_list, submit_uid)
+   -- Admins (root, SlurmUser) may do anything
+   if submit_uid == 0 then
+      return slurm.SUCCESS
+   end
+
+   local features = job_desc.features
+   if features == nil or features == "" then
+      return reject("a node type is required. Add '-C cpu' (compute nodes) or '-C vis' " ..
+                    "(visualization node) to your sbatch/salloc/srun options.")
+   end
+
+   local partition = nil
+   for name, part in pairs(CONSTRAINT_PARTITION) do
+      if string.match(features, "%f[%w]" .. name .. "%f[%W]") then
+         if partition ~= nil and partition ~= part then
+            return reject("request either -C cpu or -C vis, not both.")
+         end
+         partition = part
+      end
+   end
+   if partition == nil then
+      return reject("unknown constraint '" .. features .. "'. Valid node types: cpu, vis.")
+   end
+   if job_desc.partition ~= nil and job_desc.partition ~= partition then
+      return reject("partitions are chosen for you from -C; remove the -p/--partition option.")
+   end
+   job_desc.partition = partition
+
+   if job_desc.qos == nil or job_desc.qos == "" then
+      job_desc.qos = DEFAULT_QOS
+   end
+
+   local is_batch = job_desc.script ~= nil and job_desc.script ~= ""
+   if job_desc.qos == "interactive" and is_batch then
+      return reject("the interactive QOS is for salloc/srun. Use -q debug or -q regular for batch jobs.")
+   end
+
+   -- Whole-node allocation except in the shared QOS (as on Perlmutter)
+   if job_desc.qos ~= "shared" then
+      job_desc.shared = 0
+   end
+
+   return slurm.SUCCESS
+end
+
+function slurm_job_modify(job_desc, job_rec, part_list, modify_uid)
+   return slurm.SUCCESS
+end
+
+slurm.log_info("Tiny Titan job_submit.lua loaded")
+return slurm.SUCCESS

@@ -1,0 +1,6 @@
+---
+# Task names often start with a file or daemon name (sssd.conf, slurmd ...).
+skip_list:
+  - name[casing]
+  - name[template]
+offline: true

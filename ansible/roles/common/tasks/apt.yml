@@ -1,0 +1,36 @@
+---
+# isolated: the only package source is the head's signed offline repo
+# (filled by stage.yml). Other modes keep the stock Raspberry Pi OS sources.
+- name: Offline repository signing key
+  ansible.builtin.copy:
+    src: "{{ tt_secrets_dir }}/repo-signing.asc"
+    dest: /etc/apt/keyrings/tinytitan.asc
+    mode: "0644"
+  when: tt_network_mode == 'isolated'
+
+- name: Offline repository source
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/tinytitan.sources
+    mode: "0644"
+    content: |
+      # Managed by Ansible (Tiny Titan): cluster offline repository on the head node
+      Types: deb
+      URIs: {{ 'file:///srv/tinytitan/repo' if inventory_hostname in groups['head'] else 'http://repo/tinytitan' }}
+      Suites: ./
+      Signed-By: /etc/apt/keyrings/tinytitan.asc
+  when: tt_network_mode == 'isolated'
+
+- name: Find stock apt sources
+  ansible.builtin.find:
+    paths: [/etc/apt, /etc/apt/sources.list.d]
+    patterns: ["sources.list", "*.list", "*.sources"]
+    excludes: ["tinytitan.sources"]
+  register: tt_stock_sources
+  when: tt_network_mode == 'isolated'
+
+- name: Disable stock apt sources in isolated mode
+  ansible.builtin.command:
+    cmd: mv {{ item.path }} {{ item.path }}.tt-disabled
+    creates: "{{ item.path }}.tt-disabled"
+  loop: "{{ tt_stock_sources.files | default([]) }}"
+  when: tt_network_mode == 'isolated'

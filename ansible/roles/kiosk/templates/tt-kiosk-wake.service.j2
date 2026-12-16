@@ -1,0 +1,13 @@
+# Managed by Ansible (Tiny Titan)
+[Unit]
+Description=Tiny Titan kiosk wake-up on gamepad button
+
+[Service]
+ExecStart=/usr/local/sbin/tt-kiosk-wake
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

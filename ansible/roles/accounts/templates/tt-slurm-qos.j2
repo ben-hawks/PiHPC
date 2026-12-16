@@ -1,0 +1,20 @@
+#!/bin/bash
+# Managed by Ansible (Tiny Titan): create/update the QOS definitions
+# (debug, regular, interactive, shared, premium, demo) in slurmdbd.
+set -euo pipefail
+changed=0
+existing=$(sacctmgr -n -P list qos format=name)
+apply() {
+    local name=$1; shift
+    if ! grep -qx "$name" <<<"$existing"; then
+        sacctmgr -i add qos "$name" >/dev/null && changed=1
+    fi
+    out=$(sacctmgr -i modify qos where name="$name" set "$@" 2>&1 || true)
+    grep -q "Modified qos" <<<"$out" && changed=1 || true
+}
+{% for q in tt_slurm_qos %}
+apply {{ q.name }} Priority={{ q.priority }} MaxWall={{ q.max_wall }} \
+    MaxTRESPerJob={{ q.max_tres_per_job | default('node=-1') }} \
+    MaxJobsPerUser={{ q.max_jobs_per_user | default(-1) }} Flags={{ q.flags | default("DenyOnLimit") }}
+{% endfor %}
+(( changed )) && echo changed || true

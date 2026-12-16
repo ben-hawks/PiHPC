@@ -1,0 +1,75 @@
+#!/usr/sbin/nft -f
+# Managed by Ansible (Tiny Titan): host firewall for {{ inventory_hostname }}
+#
+# Zones (as on a real HPC system):
+#   cluster nodes  - the interconnect: Slurm, MPI, NFS, LDAP between nodes is trusted
+#   user network   - anything else (laptops, the uplink): only login SSH and the portal
+{% set is_head = inventory_hostname in groups['head'] %}
+{% set is_login = inventory_hostname in groups['login'] %}
+flush ruleset
+
+table inet filter {
+    set cluster_nodes {
+        type ipv4_addr
+        elements = { {{ groups['all'] | map('extract', hostvars, 'tt_ip') | join(', ') }} }
+    }
+
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        iif lo accept
+        ct state established,related accept
+        ct state invalid drop
+
+        # ICMP for diagnostics (ping, PMTU)
+        meta l4proto icmp accept
+        meta l4proto ipv6-icmp accept
+
+        # The interconnect: every service between cluster nodes
+        ip saddr @cluster_nodes accept
+
+{% if is_login %}
+        # Login: SSH from the user network (rate limited; fail2ban adds bans)
+        tcp dport 22 ct state new limit rate over 10/minute burst 20 packets drop
+        tcp dport 22 accept
+{% else %}
+        # Admin SSH only from inside the cluster subnet
+        ip saddr {{ tt_cluster_subnet }} tcp dport 22 accept
+{% endif %}
+{% if is_head %}
+        # Portal (HTTPS) and the HTTP->HTTPS redirect
+        tcp dport { 80, 443 } accept
+        # DNS and time for machines on the cluster subnet that are not nodes
+        ip saddr {{ tt_cluster_subnet }} udp dport { 53, 123 } accept
+        ip saddr {{ tt_cluster_subnet }} tcp dport 53 accept
+{% if tt_head_dhcp %}
+        # provisioning DHCP (clients have no address yet)
+        iifname "{{ tt_cluster_iface }}" udp sport 68 udp dport 67 accept
+{% endif %}
+{% endif %}
+
+        log prefix "tt-fw-drop: " level info limit rate 6/minute
+    }
+
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+{% if tt_network_mode == 'gateway' and is_head %}
+        # Head NATs the private cluster network to the outside (gateway mode)
+        ct state established,related accept
+        iifname "{{ tt_cluster_iface }}" oifname "{{ tt_gateway_uplink_iface }}" ip saddr {{ tt_cluster_subnet }} accept
+{% endif %}
+    }
+
+    chain output {
+        type filter hook output priority filter; policy accept;
+    }
+}
+{% if tt_network_mode == 'gateway' and is_head %}
+
+table ip nat {
+    chain postrouting {
+        type nat hook postrouting priority srcnat;
+        oifname "{{ tt_gateway_uplink_iface }}" ip saddr {{ tt_cluster_subnet }} masquerade
+    }
+}
+{% endif %}

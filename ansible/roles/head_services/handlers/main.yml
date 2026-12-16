@@ -1,0 +1,27 @@
+---
+- name: Restart chrony server
+  ansible.builtin.systemd:
+    name: chrony
+    state: restarted
+
+- name: Restart dnsmasq
+  ansible.builtin.systemd:
+    name: dnsmasq
+    state: restarted
+
+- name: Restart rsyslog server
+  ansible.builtin.systemd:
+    name: rsyslog
+    state: restarted
+
+- name: Reload nginx
+  ansible.builtin.systemd:
+    name: nginx
+    state: reloaded
+
+- name: Enable snapshot timer
+  ansible.builtin.systemd:
+    name: tt-home-snapshot.timer
+    enabled: true
+    state: started
+    daemon_reload: true

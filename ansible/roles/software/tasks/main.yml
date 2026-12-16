@@ -1,0 +1,71 @@
+---
+# Packages extra examples need (TinySetup/examples/packages.txt; comments allowed)
+- name: Read the example catalogue's package list
+  ansible.builtin.set_fact:
+    tt_example_packages: >-
+      {{ (lookup('ansible.builtin.file', tt_examples_dir ~ '/packages.txt', errors='ignore') | default('', true)).splitlines()
+         | map('regex_replace', '#.*$', '') | map('trim') | select | list }}
+
+- name: Compilers, MPI, Lmod and example dependencies (all nodes)
+  ansible.builtin.apt:
+    name: "{{ ['lmod'] + tt_mpi_packages + tt_dev_packages + tt_example_packages }}"
+    state: present
+
+- name: Demo runtime libraries (vis)
+  ansible.builtin.apt:
+    name: "{{ tt_demo_runtime_packages }}"
+    state: present
+  when: inventory_hostname in groups['vis']
+
+- name: Lmod looks in the shared module tree
+  ansible.builtin.copy:
+    dest: /etc/lmod/modulespath
+    mode: "0644"
+    content: |
+      # Managed by Ansible (Tiny Titan)
+      {{ tt_modulefiles }}
+
+- name: Default modules at login (like Perlmutter's default environment)
+  ansible.builtin.copy:
+    dest: /etc/profile.d/z00-tinytitan-modules.sh
+    mode: "0644"
+    content: |
+      # Managed by Ansible (Tiny Titan)
+      if [ -z "${__TT_MODULES_INIT:-}" ] && type module >/dev/null 2>&1; then
+          export __TT_MODULES_INIT=1
+          export LMOD_SYSTEM_DEFAULT_MODULES="{{ tt_default_mpi }}"
+          module --initial_load --no_redirect restore >/dev/null 2>&1
+      fi
+
+# Everything below writes to the shared software tree, which only the head
+# can write (clients mount it read-only).
+- name: Shared software tree (head)
+  when: inventory_hostname == tt_head
+  block:
+    - name: Demo build dependencies
+      ansible.builtin.apt:
+        name: "{{ tt_demo_build_packages }}"
+        state: present
+
+    - name: MPI modules
+      ansible.builtin.import_tasks: mpi_modules.yml
+
+    - name: Demo applications
+      ansible.builtin.include_tasks: demo_app.yml
+      loop: "{{ tt_demo_apps }}"
+      loop_control:
+        loop_var: tt_app
+
+    - name: Example catalogue
+      ansible.posix.synchronize:
+        src: "{{ tt_examples_dir }}/"
+        dest: "{{ tt_path_software }}/examples/"
+        delete: true
+        rsync_opts: ["--exclude=*.o", "--exclude=__pycache__", "--chmod=D755,F644"]
+      when: (tt_examples_dir ~ '/README.md') is file
+
+    - name: Example scripts stay executable
+      ansible.builtin.command:
+        cmd: find {{ tt_path_software }}/examples ( -name '*.sh' -o -name '*.sbatch' ) -exec chmod 755 {} +
+      changed_when: false
+      when: (tt_examples_dir ~ '/README.md') is file

@@ -1,0 +1,89 @@
+---
+# Perlmutter-style file systems, served over NFSv4 by the head node:
+#   /global/homes             $HOME    (backed up nightly)
+#   /pscratch/sd              $SCRATCH (purged)
+#   /global/cfs/cdirs         $CFS     (project space)
+#   /global/common/software   read-only on clients
+- name: Exported directories (head)
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    mode: "{{ item.mode }}"
+  loop:
+    - {path: "{{ tt_path_homes }}", mode: "0755"}
+    - {path: "{{ tt_path_scratch }}", mode: "0755"}
+    - {path: "{{ tt_path_cfs }}", mode: "0755"}
+    - {path: "{{ tt_path_software }}", mode: "0755"}
+  when: inventory_hostname == tt_head
+
+# Per-letter directories, as on NERSC (/global/homes/a/alice)
+- name: Per-letter home and scratch directories (head)
+  ansible.builtin.file:
+    path: "{{ item[0] }}/{{ item[1] }}"
+    state: directory
+    mode: "0755"
+  loop: "{{ [tt_path_homes, tt_path_scratch] | product('abcdefghijklmnopqrstuvwxyz' | list) | list }}"
+  when: inventory_hostname == tt_head
+
+- name: NFS server (head)
+  when: inventory_hostname == tt_head
+  block:
+    - name: Packages
+      ansible.builtin.apt:
+        name: nfs-kernel-server
+        state: present
+
+    - name: NFSv4 only
+      ansible.builtin.copy:
+        dest: /etc/nfs.conf.d/tinytitan.conf
+        mode: "0644"
+        content: |
+          # Managed by Ansible (Tiny Titan)
+          [nfsd]
+          vers3=n
+          threads=16
+      notify: Restart nfs server
+
+    - name: Exports (root_squash; software read-only)
+      ansible.builtin.template:
+        src: exports.j2
+        dest: /etc/exports
+        mode: "0644"
+      notify: Re-export
+
+    - name: Scratch purge
+      ansible.builtin.import_tasks: purge.yml
+
+    - name: NFS server running
+      ansible.builtin.systemd:
+        name: nfs-server
+        enabled: true
+        state: started
+
+- name: NFS clients
+  when: inventory_hostname != tt_head
+  block:
+    - name: Packages
+      ansible.builtin.apt:
+        name: nfs-common
+        state: present
+
+    - name: Mount points
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop: ["{{ tt_path_homes }}", "{{ tt_path_scratch }}", "{{ tt_path_cfs }}", "{{ tt_path_software }}"]
+
+    - name: Mounts
+      ansible.posix.mount:
+        src: "nfs:{{ item.path }}"
+        path: "{{ item.path }}"
+        fstype: nfs4
+        opts: "{{ item.opts }},nosuid,nodev,hard,_netdev,x-systemd.automount,x-systemd.mount-timeout=30"
+        state: mounted
+      loop:
+        - {path: "{{ tt_path_homes }}", opts: rw}
+        - {path: "{{ tt_path_scratch }}", opts: rw}
+        - {path: "{{ tt_path_cfs }}", opts: rw}
+        - {path: "{{ tt_path_software }}", opts: ro}
