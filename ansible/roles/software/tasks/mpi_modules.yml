@@ -25,6 +25,16 @@
     force: true
   loop: "{{ (['openmpi', 'mpich'] | zip(pihpc_mpi_versions.results) | list) | product(['mpicc', 'mpicxx', 'mpifort', 'mpif90', 'mpiexec', 'mpirun']) | list }}"
 
+# Hydra's mpiexec looks for its helpers next to the mpiexec it was started as,
+# so the MPICH shim needs them too (else "hydra_pmi_proxy: No such file").
+- name: MPICH Hydra helper symlinks
+  ansible.builtin.file:
+    src: "/usr/bin/{{ item }}"
+    dest: "{{ pihpc_path_software }}/mpi/mpich/{{ pihpc_mpi_versions.results[1].stdout }}/bin/{{ item }}"
+    state: link
+    force: true
+  loop: [hydra_pmi_proxy, hydra_nameserver, hydra_persist]
+
 - name: MPI modulefile directories
   ansible.builtin.file:
     path: "{{ pihpc_modulefiles }}/{{ item }}"
