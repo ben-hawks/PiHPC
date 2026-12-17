@@ -53,6 +53,16 @@
           {% if pihpc_user_net | bool %}
           IP.2 = {{ pihpc_head_user_ip }}
           {% endif %}
+      register: pihpc_head_cnf
+
+    # Renewed when it is missing, expires within 60 days, or its names changed (for
+    # example after enabling the attendee network): an expired certificate breaks
+    # SSSD, the portal and every login at once.
+    - name: Head certificate still valid for 60 days
+      ansible.builtin.command: openssl x509 -checkend 5184000 -noout -in /etc/pihpc/pki/head.crt
+      register: pihpc_head_cert_check
+      changed_when: false
+      failed_when: false
 
     - name: Head service key and certificate
       ansible.builtin.shell:
@@ -63,7 +73,9 @@
             -config head.cnf -keyout head.key -out head.csr
           openssl x509 -req -in head.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
             -days 825 -extfile head.cnf -extensions ext -out head.crt
-        creates: /etc/pihpc/pki/head.crt
+      when: pihpc_head_cert_check.rc != 0 or pihpc_head_cnf is changed
+      changed_when: true
+      notify: Reload nginx via pki
 
     - name: SSH host and user CAs
       ansible.builtin.command:
@@ -160,8 +172,34 @@
     path: /etc/ssh/ssh_host_ed25519_key-cert.pub
   register: pihpc_host_cert
 
+# Every name a client may use must be a principal, or OpenSSH ignores the
+# certificate and falls back to a trust-on-first-use prompt. Attendees use
+# "login", "portal" and the attendee-network addresses.
+- name: Host certificate principals
+  ansible.builtin.set_fact:
+    pihpc_host_principals: >-
+      {{ ([inventory_hostname, inventory_hostname ~ '.' ~ pihpc_domain, pihpc_ip]
+          + (pihpc_service_aliases + (pihpc_service_aliases | map('regex_replace', '$', '.' ~ pihpc_domain) | list)
+             if inventory_hostname == pihpc_head else [])
+          + (['login', 'login.' ~ pihpc_domain] if inventory_hostname in groups['login'] else [])
+          + ([pihpc_user_ip] if pihpc_user_ip is defined else []))
+         | unique | sort }}
+
+- name: Principals in the installed certificate
+  ansible.builtin.shell: |
+    set -o pipefail
+    ssh-keygen -L -f /etc/ssh/ssh_host_ed25519_key-cert.pub \
+      | awk '/Principals:/ {p=1; next} /Critical Options:/ {p=0} p {print $1}' | sort -u
+  args:
+    executable: /bin/bash
+  register: pihpc_host_cert_principals
+  changed_when: false
+  when: pihpc_host_cert.stat.exists
+
 - name: Sign host key
-  when: not pihpc_host_cert.stat.exists
+  when: >-
+    not pihpc_host_cert.stat.exists
+    or (pihpc_host_cert_principals.stdout_lines | sort) != pihpc_host_principals
   block:
     - name: Read host public key
       ansible.builtin.slurp:
@@ -183,10 +221,6 @@
           -n {{ pihpc_host_principals | join(',') }}
           -V -5m:+520w
           /etc/pihpc/ssh/hosts/{{ inventory_hostname }}.pub
-      vars:
-        pihpc_host_principals: >-
-          {{ [inventory_hostname, inventory_hostname ~ '.' ~ pihpc_domain, pihpc_ip]
-             + (pihpc_service_aliases if inventory_hostname == pihpc_head else []) }}
       # always re-sign: a re-imaged node has a new host key
       changed_when: true
       delegate_to: "{{ pihpc_head }}"

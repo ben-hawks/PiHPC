@@ -67,7 +67,7 @@ RE_FULLNAME = re.compile(r"^[^\x00-\x1f\x7f:,=+<>#;\\\"]{1,64}$")
 SSH_KEY_TYPES = ("ssh-ed25519", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384",
                  "ecdsa-sha2-nistp521", "ssh-rsa", "sk-ssh-ed25519@openssh.com",
                  "sk-ecdsa-sha2-nistp256@openssh.com")
-REDACT = ("password", "old_password", "otp", "code", "current_code")
+REDACT = ("password", "old_password", "otp", "code", "current_code", "token")
 
 # TOTP parameters (must match pam_oath "HOTP/T30/6" in the users file)
 TOTP_STEP = 30
@@ -178,6 +178,15 @@ def v_bool(value):
 def v_limit(value):
     if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 1000:
         raise Invalid("limit must be an integer 1-1000")
+    return value
+
+
+RE_TOKEN = re.compile(r"^[A-Za-z0-9_-]{43}$")
+
+
+def v_token(value):
+    if not isinstance(value, str) or not RE_TOKEN.match(value):
+        raise Invalid("malformed token")
     return value
 
 
@@ -338,6 +347,7 @@ SPEC = {
                             "code": (v_otp, False), "current_code": (v_otp, False)}),
     "mfa-verify": ("self", {"user": (v_user, True), "code": (v_otp, False)}),
     "mfa-reset": ("admin", {"user": (v_user, True)}),
+    "admin-logout": ("self", {"user": (v_user, True), "token": (v_token, True)}),
     "ssh-sign": ("any", {"user": (v_user, True), "password": (v_secret_text, True),
                          "otp": (v_otp, False), "pubkey": (v_pubkey, True)}),
     "job-action": ("any", {"job_id": (v_jobid, True),
@@ -387,6 +397,7 @@ def load_config(path=CLUSTER_JSON):
     cfg.setdefault("gid_max", 99999)
     cfg.setdefault("admin_group", "pihpc_admins")
     cfg.setdefault("portal_user", DEFAULT_PORTAL_USER)
+    cfg.setdefault("admin_token_hours", 8)
     cfg.setdefault("oath_file", "/etc/pihpc/users.oath")
     cfg.setdefault("ssh_user_ca_key", "/etc/pihpc/ssh/user_ca")
     cfg.setdefault("ssh_cert_validity", "+24h")
@@ -540,6 +551,10 @@ class Directory:
         if L.get("ca_cert") and os.path.exists(L["ca_cert"]):
             tls = self.ldap3.Tls(ca_certs_file=L["ca_cert"], validate=ssl.CERT_REQUIRED,
                                  version=ssl.PROTOCOL_TLS_CLIENT)
+        elif not L["uri"].startswith("ldapi://"):
+            # Never send the LDAP admin password in the clear
+            raise Fail("LDAP CA certificate %s is missing; refusing to connect without TLS"
+                       % L.get("ca_cert"))
         return self.ldap3.Server(L["uri"], get_info=self.ldap3.NONE, tls=tls, connect_timeout=10), tls
 
     def _connect(self, user=None, password=None):
@@ -663,10 +678,11 @@ class Directory:
 # ---------------------------------------------------------------------------
 
 class Context:
-    def __init__(self, cfg, caller, sudo_user):
+    def __init__(self, cfg, caller, sudo_user, admin_token=None):
         self.cfg = cfg
         self.caller = caller
         self.sudo_user = sudo_user
+        self.admin_token = admin_token
         self._dir = None
         self._is_admin = None
         self.warnings = []
@@ -687,6 +703,11 @@ class Context:
                 u = self.dir.get_user(self.caller)
                 locked = u is not None and str(u.get("shadowExpire", "")) == "1"
                 self._is_admin = bool(g and u and not locked and self.caller in g["memberUid"])
+                # The portal's word is not enough: a request it makes on behalf of an admin
+                # must carry the token minted when that admin last passed password + OTP.
+                # Code running as the portal user cannot act as an admin who is not logged in.
+                if self._is_admin and self.sudo_user == self.cfg["portal_user"]:
+                    self._is_admin = admin_token_valid(self.cfg, self.caller, self.admin_token)
         return self._is_admin
 
     def require_admin(self):
@@ -718,7 +739,10 @@ class Context:
         if g is None:
             raise Fail("no such group: %s" % group)
         gid = g["gidNumber"]
-        if not self.cfg["project_gid_min"] <= gid <= self.cfg["gid_max"] or gid in gr_ids:
+        # The admin group has its own fixed GID (pihpc_admin_group_gid, below the project
+        # range); it is managed by name.
+        in_range = self.cfg["project_gid_min"] <= gid <= self.cfg["gid_max"]
+        if (not in_range and group != self.cfg["admin_group"]) or gid in gr_ids:
             raise Denied("gid %d of %s is outside the managed group range; refusing" % (gid, group))
         if not allow_admin_group and group == self.cfg["admin_group"]:
             raise Denied("refusing to modify the admin group this way")
@@ -915,7 +939,10 @@ def cmd_user_add(ctx, a):
         password = "-".join("".join(secrets.choice(alphabet) for _ in range(5)) for _ in range(4))
         generated = True
     uids, gids = d.all_ids()
-    uid = cfg["uid_min"]
+    # Never reuse a deleted user's UID: files a deleted account left behind ($CFS,
+    # kept homes, node /tmp, quota records) would silently belong to the new user.
+    ids = load_state("ids.json")
+    uid = max(cfg["uid_min"], int(ids.get("uid_next", 0)))
     while uid in uids or uid in gids or uid in pw_ids or uid in gr_ids:
         uid += 1
     if uid > cfg["uid_max"]:
@@ -938,6 +965,9 @@ def cmd_user_add(ctx, a):
         if expiry_day(a["expires"]) <= today_day():
             raise Invalid("expires: the last day must be today or later")
         attrs["shadowExpire"] = expiry_day(a["expires"])
+    ids = load_state("ids.json")
+    ids["uid_next"] = uid + 1
+    save_state("ids.json", ids)
     d.add(d.group_dn(user), ["posixGroup"], {"cn": user, "gidNumber": uid,
                                              "description": "User private group of %s" % user})
     try:
@@ -1007,6 +1037,7 @@ def cmd_user_mod(ctx, a):
             changes["userPassword"] = [p if p.startswith(b"!") else b"!" + p for p in pws]
             changes["shadowExpire"] = 1
             changes["description"] = [EXPIRY_STASH + str(expiry)] if expiry else []
+            revoke_admin_tokens(a["user"])
         else:
             changes["userPassword"] = [p[1:] if p.startswith(b"!") else p for p in pws]
             changes["shadowExpire"] = [expiry] if expiry else []
@@ -1082,6 +1113,7 @@ def cmd_user_del(ctx, a):
         raise Fail("refusing to delete your own account")
     u = ctx.managed_user(user)
     d, cfg = ctx.dir, ctx.cfg
+    revoke_admin_tokens(user)
     run(["scancel", "-u", user], check=False)
     if accounting(ctx):
         sacctmgr(ctx, "remove", "user", "where", "name=" + user)
@@ -1116,6 +1148,8 @@ def cmd_user_passwd(ctx, a):
     if a.get("must_change") and user == ctx.caller:
         raise Fail("must_change is for resetting someone else's password")
     ctx.dir.set_password(user, a["password"])
+    if user != ctx.caller:
+        revoke_admin_tokens(user)
     changes = {"shadowLastChange": 0 if a.get("must_change") else int(time.time() // 86400)}
     if str(u.get("shadowExpire", "")) == "1":
         # keep a locked account locked after a password reset
@@ -1140,7 +1174,8 @@ def cmd_group_add(ctx, a, project=False):
     for m in members:
         ctx.managed_user(m)
     uids, gids = d.all_ids()
-    gid = cfg["project_gid_min"]
+    ids = load_state("ids.json")
+    gid = max(cfg["project_gid_min"], int(ids.get("gid_next", 0)))
     while gid in gids or gid in gr_ids:
         gid += 1
     if gid > cfg["gid_max"]:
@@ -1151,13 +1186,27 @@ def cmd_group_add(ctx, a, project=False):
     attrs = {"cn": name, "gidNumber": gid}
     if desc:
         attrs["description"] = desc
+    ids = load_state("ids.json")
+    ids["gid_next"] = gid + 1
+    save_state("ids.json", ids)
     d.add(d.group_dn(name), ["posixGroup"], attrs)
     res = {"group": name, "gidNumber": gid, "project": project}
     if project:
         if accounting(ctx):
+            # QOS on the account, so every member's association inherits it (job_submit.lua
+            # forces a QOS and AccountingStorageEnforce includes qos: without this, jobs in a
+            # project created on the portal would be rejected)
+            qos_args = []
+            slurm_cfg = cfg.get("slurm", {})
+            qos = [q for q in slurm_cfg.get("user_qos", []) if RE_QOS.match(str(q))]
+            if qos:
+                qos_args.append("QOS=" + ",".join(qos))
+                dq = str(slurm_cfg.get("default_qos", ""))
+                if dq in qos:
+                    qos_args.append("DefaultQOS=" + dq)
             sacctmgr(ctx, "add", "account", name, "parent=root",
                      "Description=" + (a.get("description") or name)[:100],
-                     "Organization=" + cfg.get("cluster_name", "pihpc"))
+                     "Organization=" + cfg.get("cluster_name", "pihpc"), *qos_args)
         cfs = os.path.join(cfg["paths"]["cfs"], name)
         if not os.path.isdir(cfg["paths"]["cfs"]):
             os.makedirs(cfg["paths"]["cfs"], mode=0o755, exist_ok=True)
@@ -1288,12 +1337,60 @@ def cmd_mfa_enroll(ctx, a):
     return {"user": user, "enrolled": True}
 
 
+ADMIN_TOKENS = "admin-tokens.json"
+
+
+def _token_key(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def admin_token_valid(cfg, user, token):
+    if not token:
+        return False
+    try:
+        token = v_token(token)
+    except Invalid:
+        return False
+    ent = load_state(ADMIN_TOKENS).get(_token_key(token))
+    return bool(ent and ent.get("user") == user and ent.get("exp", 0) > time.time())
+
+
+def mint_admin_token(cfg, user):
+    token = secrets.token_urlsafe(32)
+    now = time.time()
+    st = {k: v for k, v in load_state(ADMIN_TOKENS).items() if v.get("exp", 0) > now}
+    st[_token_key(token)] = {"user": user, "exp": now + cfg["admin_token_hours"] * 3600}
+    save_state(ADMIN_TOKENS, st)
+    return token
+
+
+def revoke_admin_tokens(user, token=None):
+    st = load_state(ADMIN_TOKENS)
+    key = _token_key(token) if token else None
+    st2 = {k: v for k, v in st.items()
+           if not (v.get("user") == user and (key is None or k == key))}
+    if st2 != st:
+        save_state(ADMIN_TOKENS, st2)
+
+
 def cmd_mfa_verify(ctx, a):
     user = a["user"]
     if "code" not in a:
         return {"user": user, "enrolled": oath_secret(ctx.cfg, user) is not None}
     enrolled, valid = mfa_check(ctx.cfg, user, a["code"])
-    return {"user": user, "enrolled": enrolled, "valid": valid}
+    res = {"user": user, "enrolled": enrolled, "valid": valid}
+    # A fresh password-checked OTP login by an admin: mint the token the portal must show
+    # for admin actions (see Context.is_admin).
+    if valid and user == ctx.caller:
+        g = ctx.dir.get_group(ctx.cfg["admin_group"])
+        if g and user in g["memberUid"]:
+            res["admin_token"] = mint_admin_token(ctx.cfg, user)
+    return res
+
+
+def cmd_admin_logout(ctx, a):
+    revoke_admin_tokens(a["user"], a["token"])
+    return {"user": a["user"], "logged_out": True}
 
 
 def cmd_mfa_reset(ctx, a):
@@ -1313,21 +1410,24 @@ def cmd_ssh_sign(ctx, a):
     if user != ctx.caller:
         raise Denied("certificates can only be requested for yourself")
     u = ctx.managed_user(user)
+    # Password first, so the account's state is told only to someone who knows it
+    if not ctx.dir.check_password(user, a["password"]):
+        raise Denied("invalid password")
     if str(u.get("shadowExpire", "")) == "1":
         raise Denied("account is locked")
     exp = account_expiry(u)
     if exp is not None and exp <= today_day():
         raise Denied("account expired on %s" % day_to_date(exp - 1))
-    if not ctx.dir.check_password(user, a["password"]):
-        raise Denied("invalid password")
     if must_change(u):
         raise Denied("you must set a new password on the portal before getting a certificate")
-    if oath_secret(cfg, user) is not None:
-        if not a.get("otp"):
-            raise Denied("one-time password required")
-        _, ok = mfa_check(cfg, user, a["otp"])
-        if not ok:
-            raise Denied("invalid one-time password")
+    # As at NERSC, a certificate needs password + OTP: enroll MFA on the portal first.
+    if oath_secret(cfg, user) is None:
+        raise Denied("set up MFA on the portal (My account) before getting a certificate")
+    if not a.get("otp"):
+        raise Denied("one-time password required")
+    _, ok = mfa_check(cfg, user, a["otp"])
+    if not ok:
+        raise Denied("invalid one-time password")
     ca = cfg["ssh_user_ca_key"]
     if not os.path.exists(ca):
         raise Fail("SSH user CA key not found")
@@ -1439,6 +1539,7 @@ HANDLERS = {
     "project-member": lambda c, a: cmd_group_member(c, a, project=True),
     "mfa-enroll": cmd_mfa_enroll,
     "mfa-verify": cmd_mfa_verify,
+    "admin-logout": cmd_admin_logout,
     "mfa-reset": cmd_mfa_reset,
     "ssh-sign": cmd_ssh_sign,
     "job-action": cmd_job_action,
@@ -1494,8 +1595,9 @@ def audit(ctx_caller, sudo_user, sub, args, ok, error=None, result=None):
         with os.fdopen(fd, "a") as fh:
             fcntl.flock(fh, fcntl.LOCK_EX)
             fh.write(line + "\n")
-    except OSError:
-        pass
+    except OSError as exc:
+        sys.stderr.write("pihpc-admin: cannot write the audit log %s: %s\n" % (AUDIT_LOG, exc))
+        line = json.dumps(dict(entry, audit_file_error=str(exc)), sort_keys=True, default=str)
     try:
         import syslog
         syslog.openlog("pihpc-admin", 0, syslog.LOG_AUTHPRIV)
@@ -1560,16 +1662,18 @@ def main(argv):
             args = json.loads(raw) if raw else {}
         except ValueError:
             raise Invalid("--json-args is not valid JSON")
+        admin_token = args.pop("_admin_token", None) if isinstance(args, dict) else None
         cfg = load_config()
         caller = resolve_caller(arg_caller, sudo_user, cfg["portal_user"])
         args = validate_args(sub, args)
-        ctx = Context(cfg, caller, sudo_user)
+        ctx = Context(cfg, caller, sudo_user, admin_token)
         auth = SPEC[sub][0]
         if auth == "admin":
             ctx.require_admin()
         elif auth == "self":
             ctx.require_self_or_admin(args["user"])
-        if sub in READ_ONLY or sub == "mfa-verify":
+        # mfa-verify with a code updates replay and failure state: under the lock too
+        if sub in READ_ONLY or (sub == "mfa-verify" and "code" not in args):
             result = HANDLERS[sub](ctx, args)
         else:
             with Lock():

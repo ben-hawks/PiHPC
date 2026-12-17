@@ -5,13 +5,37 @@
     dest: /usr/local/sbin/pihpc-oath-receive
     mode: "0750"
     content: |
-      #!/bin/bash
-      # Managed by Ansible (PiHPC): replace users.oath from stdin, atomically
-      set -euo pipefail
-      umask 077
-      tmp=$(mktemp /etc/pihpc/.users.oath.XXXXXX)
-      cat > "$tmp"
-      mv -f "$tmp" /etc/pihpc/users.oath
+      #!/usr/bin/python3 -I
+      # Managed by Ansible (PiHPC): take users.oath from the head (stdin), atomically.
+      # The head decides who is enrolled with which secret; this node keeps pam_oath's
+      # record of the last code used here (fields after the secret) for unchanged
+      # secrets, so a push never re-opens a used code for replay.
+      import fcntl, os, sys, tempfile
+      PATH = "/etc/pihpc/users.oath"
+      incoming = sys.stdin.read(1 << 20)
+      os.umask(0o077)
+      with open(PATH + ".lock", "a") as lock:   # liboath locks the same file
+          fcntl.lockf(lock, fcntl.LOCK_EX)
+          local = {}
+          try:
+              with open(PATH) as fh:
+                  for line in fh:
+                      f = line.split()
+                      if len(f) >= 4 and not f[0].startswith("#"):
+                          local[(f[1], f[3])] = f[4:]
+          except FileNotFoundError:
+              pass
+          out = []
+          for line in incoming.splitlines():
+              f = line.split()
+              if len(f) < 4 or f[0].startswith("#"):
+                  out.append(line)
+                  continue
+              out.append(" ".join(f[:4] + (local.get((f[1], f[3])) or f[4:])))
+          fd, tmp = tempfile.mkstemp(dir="/etc/pihpc", prefix=".users.oath.")
+          with os.fdopen(fd, "w") as fh:
+              fh.write("\n".join(out) + "\n")
+          os.replace(tmp, PATH)
 
 - name: Authorize only the head's sync key, only for the receive script
   ansible.builtin.copy:

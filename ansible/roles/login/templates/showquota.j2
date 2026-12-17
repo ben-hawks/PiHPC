@@ -21,7 +21,7 @@ if [[ -r $report ]]; then
         case $k in used_kb|soft_kb|hard_kb|files|files_soft|files_hard|updated) printf -v "$k" '%s' "$v" ;; esac
     done < "$report"
     if (( soft_kb > 0 && hard_kb > 0 )); then
-        echo "Quota for \$HOME and \$SCRATCH together (as of $updated):"
+        echo "Quota for all your files: \$HOME, \$SCRATCH and yours in \$CFS (as of $updated):"
         printf '  Space: %s of %s' "$(gib "$used_kb")" "$(gib "$soft_kb")"
         printf ' (%d%%); writes fail at %s\n' $(( used_kb * 100 / soft_kb )) "$(gib "$hard_kb")"
         printf '  Files: %d of %d; creating files fails at %d\n' "$files" "$files_soft" "$files_hard"

@@ -162,16 +162,25 @@ offline repository when `isolated`.
 
 ### Adding or replacing a node
 
-Add it to `inventory/hosts.yml`, flash it with the same image and hostname, then run:
+Add it to `inventory/hosts.yml`, flash it with the same image and hostname, then run the whole
+playbook:
 
 ```bash
-ansible-playbook site.yml --limit head,<newnode>
+ansible-playbook site.yml
 ```
 
-Slurm, NFS exports, DHCP reservations and firewall sets all derive from the inventory. A re-imaged
-node gets a new host certificate automatically.
+Slurm, NFS exports, DHCP reservations, `/etc/hosts`, host-based SSH trust and every node's firewall
+set all derive from the inventory, so every node needs the update, not just the head and the new
+node (otherwise, for example, old nodes' firewalls drop MPI traffic from the new one). A re-imaged
+node gets a new host certificate automatically. Facts are cached in `ansible/.facts/`, so later
+runs with `--limit` still write the real hardware of nodes outside the limit into `slurm.conf`.
 
 ## 6. First login
+
+After every power-on, an admin checks the head's clock with `sudo pihpc-settime` (a Pi has no
+battery-backed clock, and an isolated cluster has no NTP upstream). Add a DS3231 RTC module and set
+`pihpc_head_rtc: ds3231` to skip this; see [ARCHITECTURE.md](docs/ARCHITECTURE.md#clock).
+
 
 1. Open `https://10.10.0.1/` (or `https://portal` from a cluster node). To avoid certificate
    warnings, import the cluster CA (`/etc/pihpc/ca.crt` on any node) into your browser. Sign in as an admin from

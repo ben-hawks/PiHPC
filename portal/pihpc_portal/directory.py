@@ -185,7 +185,8 @@ class Directory:
     def managed_groups(self):
         """Groups and projects in the managed GID range (not user-private groups)."""
         lo = int(self.cfg.cluster.get("project_gid_min", 60000))
-        return [g for g in self.list_groups() if g["gidNumber"] >= lo]
+        admin = self.cfg.cluster.get("admin_group", "pihpc_admins")
+        return [g for g in self.list_groups() if g["gidNumber"] >= lo or g["cn"] == admin]
 
     def get_group(self, name):
         for g in self.list_groups():

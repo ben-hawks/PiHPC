@@ -1,0 +1,108 @@
+---
+# The head serves the cluster's time (chrony, local stratum), but a Pi has no
+# battery clock: after weeks in a case it boots at its last-shutdown time
+# (fake-hwclock). TOTP codes then fail everywhere, and date-based jobs (account
+# and scratch purges, account expiry) act on the wrong day.
+#
+# Two remedies:
+# - pihpc_head_rtc: a battery RTC module on the head's GPIO (e.g. a DS3231
+#   board, a few dollars), enabled with a device-tree overlay. Recommended.
+# - pihpc-settime: staff set or confirm the time after boot.
+# The destructive purges run only after the clock has been confirmed this boot
+# (/run/pihpc/clock-confirmed), by the RTC check, pihpc-settime or Ansible.
+- name: RTC overlay
+  ansible.builtin.lineinfile:
+    path: /boot/firmware/config.txt
+    regexp: '^dtoverlay=i2c-rtc'
+    line: "dtoverlay=i2c-rtc,{{ pihpc_head_rtc }}"
+  when: pihpc_head_rtc | length > 0
+  notify: Reboot
+
+- name: With an RTC, fake-hwclock would only fight it
+  ansible.builtin.apt:
+    name: fake-hwclock
+    state: absent
+  when: pihpc_head_rtc | length > 0
+
+- name: Clock tools
+  ansible.builtin.copy:
+    dest: "/usr/local/sbin/{{ item.name }}"
+    mode: "0755"
+    content: "{{ item.content }}"
+  loop:
+    - name: pihpc-settime
+      content: |
+        #!/bin/bash
+        # Managed by Ansible (PiHPC): set or confirm the head's clock after boot.
+        #   pihpc-settime                      show the time and whether it is confirmed
+        #   pihpc-settime --confirm            the time shown is right
+        #   pihpc-settime "2027-03-14 09:30"   set local time, then confirm
+        set -euo pipefail
+        marker=/run/pihpc/clock-confirmed
+        case "${1:-}" in
+          "")
+            date
+            if [[ -e $marker ]]; then echo "Confirmed: $(cat "$marker")"
+            else echo "NOT confirmed since boot: purges are paused, and TOTP may fail. Run: pihpc-settime --confirm, or pihpc-settime \"YYYY-MM-DD HH:MM\""; fi
+            exit 0 ;;
+          --confirm) ;;
+          *)
+            [[ $EUID -eq 0 ]] || { echo "run as root" >&2; exit 1; }
+            date -s "$1" > /dev/null
+            if [[ -e /dev/rtc0 ]]; then hwclock --systohc; fi ;;
+        esac
+        [[ $EUID -eq 0 ]] || { echo "run as root" >&2; exit 1; }
+        install -d -m 0755 /run/pihpc
+        echo "$(date '+%F %T %Z') by ${SUDO_USER:-root}" > "$marker"
+        chronyc -a makestep > /dev/null 2>&1 || true
+        logger -t pihpc-settime "clock confirmed at $(date '+%F %T %Z') by ${SUDO_USER:-root}"
+        date
+    - name: pihpc-clock-check
+      content: |
+        #!/bin/bash
+        # Managed by Ansible (PiHPC): at boot, trust the clock if a battery RTC
+        # holds a plausible time (not before this script was installed).
+        set -u
+        floor={{ lookup('ansible.builtin.pipe', 'date -u +%s') }}
+        [[ -e /dev/rtc0 ]] || exit 0
+        rtc=$(date -u -d "$(hwclock -r 2>/dev/null)" +%s 2>/dev/null) || exit 0
+        if (( rtc >= floor )); then
+            install -d -m 0755 /run/pihpc
+            echo "$(date '+%F %T %Z') from the RTC" > /run/pihpc/clock-confirmed
+        fi
+
+- name: Clock check at boot
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/pihpc-clock-check.service
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=PiHPC: trust the clock if the RTC holds a plausible time
+      After=time-set.target
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/sbin/pihpc-clock-check
+      [Install]
+      WantedBy=multi-user.target
+  register: pihpc_clock_unit
+
+- name: Clock check enabled
+  ansible.builtin.systemd_service:
+    name: pihpc-clock-check.service
+    enabled: true
+    daemon_reload: "{{ pihpc_clock_unit is changed }}"
+
+# Ansible has just stepped the clock from the controller (common role), so the
+# time is known to be right for the rest of this boot.
+- name: Runtime directory
+  ansible.builtin.file:
+    path: /run/pihpc
+    state: directory
+    mode: "0755"
+
+- name: Clock confirmed by this Ansible run
+  ansible.builtin.copy:
+    dest: /run/pihpc/clock-confirmed
+    mode: "0644"
+    content: "{{ lookup('ansible.builtin.pipe', 'date +%F\\ %T\\ %Z') }} by Ansible\n"
+  changed_when: false

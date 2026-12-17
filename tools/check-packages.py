@@ -22,7 +22,7 @@ def role_packages():
     def walk(node):
         if isinstance(node, dict):
             apt = node.get("ansible.builtin.apt")
-            if isinstance(apt, dict):
+            if isinstance(apt, dict) and apt.get("state") != "absent":
                 name = apt.get("name")
                 if isinstance(name, list):
                     found.update(x for x in name if isinstance(x, str) and "{{" not in x)

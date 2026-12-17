@@ -26,10 +26,13 @@
     - {path: /var/lib/slurm/slurmctld}
     - {path: /var/lib/slurm/slurmd, owner: root}
 
+# Cached (ansible.cfg fact cache), so a run with --limit still writes every node's
+# real CPUs and memory instead of the defaults.
 - name: Node hardware (feeds NodeName lines in slurm.conf)
   ansible.builtin.set_fact:
     pihpc_slurm_cpus: "{{ ansible_processor_vcpus }}"
     pihpc_slurm_mem: "{{ ansible_memtotal_mb | int }}"
+    cacheable: true
 
 - name: Cluster configuration
   ansible.builtin.template:

@@ -184,8 +184,8 @@ olcDbIndex: objectClass eq
 olcDbIndex: uid,memberUid,cn eq
 olcDbIndex: uidNumber,gidNumber eq
 olcAccess: {0}to * by dn.exact=gidNumber=0+uidNumber=0,cn=peercred,cn=external,cn=auth manage by * break
-olcAccess: {1}to attrs=userPassword by self write by anonymous auth by * none
-olcAccess: {2}to attrs=shadowLastChange by self write by * read
+olcAccess: {1}to attrs=userPassword by anonymous auth by * none
+olcAccess: {2}to attrs=shadowLastChange by * read
 olcAccess: {3}to * by * read
 EOF
     slapadd -n0 -F /etc/ldap/slapd.d -l "$tmp"
@@ -216,6 +216,13 @@ ou: people
 dn: ou=groups,$BASE_DN
 objectClass: organizationalUnit
 ou: groups
+
+# As in production (ldap_server role): fixed GID below the project range
+dn: cn=pihpc_admins,ou=groups,$BASE_DN
+objectClass: posixGroup
+cn: pihpc_admins
+gidNumber: 59000
+description: Cluster administrators
 EOF
     fi
     wait_for "LDAP StartTLS" 10 ldapsearch -x -ZZ -H ldap://ldap -b "$BASE_DN" -s base
@@ -448,7 +455,6 @@ padmin() {  # run pihpc-admin as root, tolerate "already exists"
 
 seed() {
     say "Seeding groups, projects and users through pihpc-admin"
-    padmin group-add '{"group":"pihpc_admins","description":"PiHPC administrators"}'
     padmin project-add '{"project":"m0001","description":"Intro to HPC (class project)"}'
     padmin project-add '{"project":"m0002","description":"SPH demo development"}'
     padmin user-add "{\"user\":\"pihpcadm\",\"name\":\"PiHPC Admin\",\"password\":\"$DEV_ADMIN_PW\",\"admin\":true,\"project\":\"m0001\"}"

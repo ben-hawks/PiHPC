@@ -61,7 +61,19 @@ function slurm_job_submit(job_desc, part_list, submit_uid)
    return slurm.SUCCESS
 end
 
+-- The checks above run only at submission, so after it users may not change what they
+-- enforce (otherwise "scontrol update" could turn a batch job interactive, or move it to
+-- another partition). Staff can (root, e.g. the portal's job QOS action).
 function slurm_job_modify(job_desc, job_rec, part_list, modify_uid)
+   if modify_uid == 0 then
+      return slurm.SUCCESS
+   end
+   local function set(v) return v ~= nil and v ~= "" end
+   if set(job_desc.qos) or set(job_desc.partition) or set(job_desc.features) then
+      slurm.log_user("Job update refused: QOS, partition and node type (-C) are fixed at " ..
+                     "submission. Cancel the job and submit it again with the new options.")
+      return slurm.ERROR
+   end
    return slurm.SUCCESS
 end
 

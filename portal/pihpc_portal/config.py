@@ -72,6 +72,7 @@ PORTAL_DEFAULTS = {
     "login_max_failures": "5",
     "login_window_seconds": "300",
     "login_ip_max_failures": "20",
+    "login_user_max_failures": "30",
     "require_mfa": "false",
     "portal_title": "PiHPC",
     "sshproxy_script": "",

@@ -42,29 +42,50 @@
   changed_when: "'changed' in pihpc_qos.stdout"
   when: pihpc_slurm_accounting
 
-- name: Existing LDAP groups
-  ansible.builtin.command: getent group
-  register: pihpc_groups
-  changed_when: false
+# Projects are dicts ({name, description}); the demo project is added by name.
+# SSSD does not enumerate (enumerate = false), so each name is looked up on its own.
+- name: Projects to create
+  ansible.builtin.set_fact:
+    pihpc_projects_all: >-
+      {{ (pihpc_initial_projects
+          + [{'name': pihpc_demo_project, 'description': 'Demo kiosk'}])
+         | unique(attribute='name') }}
 
-- name: Existing LDAP users
-  ansible.builtin.command: getent passwd
-  register: pihpc_users
+- name: Look up projects
+  ansible.builtin.command: getent group {{ item.name }}
+  loop: "{{ pihpc_projects_all }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: pihpc_group_lookup
   changed_when: false
+  failed_when: pihpc_group_lookup.rc not in [0, 2]
+
+- name: Look up the kiosk user and initial admins
+  ansible.builtin.command: getent passwd {{ item }}
+  loop: "{{ [pihpc_demo_user] + (pihpc_initial_admins | map(attribute='user') | list) }}"
+  register: pihpc_user_lookup
+  changed_when: false
+  failed_when: pihpc_user_lookup.rc not in [0, 2]
+
+- name: Existing users
+  ansible.builtin.set_fact:
+    pihpc_existing_users: "{{ pihpc_user_lookup.results | selectattr('rc', 'equalto', 0) | map(attribute='item') | list }}"
 
 - name: Create projects
   ansible.builtin.command:
     cmd: /usr/local/sbin/pihpc-admin project-add --json-args -
-    stdin: "{{ {'project': item, 'description': item ~ ' (' ~ pihpc_cluster_name ~ ')'} | to_json }}"
-  loop: "{{ (pihpc_initial_projects + [pihpc_demo_project]) | unique }}"
-  when: pihpc_groups.stdout_lines | select('match', item ~ ':') | list | length == 0
+    stdin: "{{ {'project': item.item.name, 'description': item.item.description | default(item.item.name)} | to_json }}"
+  loop: "{{ pihpc_group_lookup.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  when: item.rc != 0
   changed_when: true
 
 - name: Project QOS access (default regular)
   ansible.builtin.command: >-
     sacctmgr -i modify account where name={{ item }}
     set qos={{ pihpc_slurm_user_qos | join(',') }} defaultqos={{ pihpc_slurm_default_qos }}
-  loop: "{{ pihpc_initial_projects }}"
+  loop: "{{ pihpc_initial_projects | map(attribute='name') | list }}"
   register: pihpc_acct_qos
   changed_when: "'Modified' in pihpc_acct_qos.stdout"
   when: pihpc_slurm_accounting
@@ -81,7 +102,7 @@
   ansible.builtin.command:
     cmd: /usr/local/sbin/pihpc-admin user-add --json-args -
     stdin: "{{ {'user': pihpc_demo_user, 'name': 'PiHPC kiosk', 'project': pihpc_demo_project, 'shell': '/bin/bash'} | to_json }}"
-  when: pihpc_users.stdout_lines | select('match', pihpc_demo_user ~ ':') | list | length == 0
+  when: pihpc_demo_user not in pihpc_existing_users
   changed_when: true
   no_log: true   # output carries the generated (unused) password
 
@@ -93,13 +114,13 @@
     pihpc_req:
       user: "{{ item.user }}"
       name: "{{ item.name | default(item.user) }}"
-      project: "{{ item.project | default(pihpc_initial_projects[0]) }}"
+      project: "{{ item.project | default(pihpc_initial_projects[0].name) }}"
       admin: true
       must_change: true
   loop: "{{ pihpc_initial_admins }}"
   loop_control:
     label: "{{ item.user }}"
-  when: pihpc_users.stdout_lines | select('match', item.user ~ ':') | list | length == 0
+  when: item.user not in pihpc_existing_users
   register: pihpc_admin_created
   changed_when: true
   no_log: true
@@ -129,6 +150,8 @@
       content: |
         [Unit]
         Description=PiHPC: delete event accounts {{ pihpc_event_purge_days }} days after they expire
+        # Not with an unconfirmed clock (pihpc-settime): a wrong date deletes the wrong accounts
+        ConditionPathExists=/run/pihpc/clock-confirmed
         After=slapd.service
         [Service]
         Type=oneshot

@@ -167,6 +167,9 @@ day with seat changes does not run out.
 1. Lay out the cases, open all three lids and run the cords (see the booth diagram).
 2. Power `head01`. Wait about 2 minutes, until LDAP, NFS, slurmdbd and slurmctld are up. Check
    with `systemctl is-active slapd nfs-server slurmctld` on the head.
+   Then check the clock: `sudo pihpc-settime`. Without an RTC module it shows "not confirmed";
+   set it with `sudo pihpc-settime "YYYY-MM-DD HH:MM"` (or `--confirm` if it is right). Until then
+   the scratch and account purges don't run.
 3. Switch on compute strip A, then B. Nodes register with Slurm as they boot.
 4. From the admin laptop, run `sinfo` (on `login01`). Every node should be `idle` within a few
    minutes. A node that stays `down` after 5 minutes:

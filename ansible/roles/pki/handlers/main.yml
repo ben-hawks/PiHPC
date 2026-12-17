@@ -7,3 +7,10 @@
   ansible.builtin.systemd:
     name: ssh
     state: restarted
+
+# nginx reads the head certificate in place (portal site)
+- name: Reload nginx via pki
+  ansible.builtin.systemd:
+    name: nginx
+    state: reloaded
+  failed_when: false

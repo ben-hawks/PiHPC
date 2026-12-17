@@ -13,7 +13,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from .collector import Collector
 from .config import Config
 from .directory import Directory
-from .helper import AdminHelper, RateLimiter
+from .helper import AdminHelper, RateLimiter, SessionRegistry
 
 __version__ = "1.0.0"
 
@@ -47,7 +47,9 @@ def create_app(config=None, start_collector=True):
     app.directory = Directory(cfg)
     app.helper = AdminHelper(cfg)
     app.limiter = RateLimiter(cfg.getint("login_max_failures"), cfg.getint("login_window_seconds"),
-                              cfg.getint("login_ip_max_failures"))
+                              cfg.getint("login_ip_max_failures"),
+                              cfg.getint("login_user_max_failures"))
+    app.sessions = SessionRegistry()
     if start_collector:
         app.collector.start()
 
@@ -56,13 +58,16 @@ def create_app(config=None, start_collector=True):
     def load_user():
         g.user = None
         g.is_admin = False
+        g.admin_token = None
         user = session.get("user")
         if user:
             auth_time = session.get("auth_time", 0)
-            if time.time() - auth_time > cfg.getint("session_hours") * 3600:
+            ent = app.sessions.get(session.get("sid"), user)
+            if time.time() - auth_time > cfg.getint("session_hours") * 3600 or ent is None:
                 session.clear()
                 return
             g.user = user
+            g.admin_token = ent.get("admin_token")
             try:
                 g.is_admin = app.directory.is_admin(user)
             except Exception as exc:

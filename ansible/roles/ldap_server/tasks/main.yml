@@ -69,12 +69,14 @@
         state: exact
         server_uri: ldapi:///
 
-    # Anything but a local ldapi connection must use StartTLS before binding
+    # Network clients must use StartTLS before binding. ssf=1, not tls=1: tls= counts
+    # only the TLS layer, so it would also refuse the local ldapi socket these tasks use
+    # (tested with slapd 2.6). ldapi has olcLocalSSF (71), plain TCP has 0.
     - name: Require TLS for network clients
       community.general.ldap_attrs:
         dn: cn=config
         attributes:
-          olcSecurity: tls=1
+          olcSecurity: ssf=1
         state: exact
         server_uri: ldapi:///
 
@@ -90,7 +92,9 @@
         state: exact
         server_uri: ldapi:///
 
-    # Passwords are never readable; users may change their own; everything a
+    # Passwords are never readable, and only pihpc-admin (the portal) writes them or
+    # shadowLastChange: users change passwords on the portal, as on NERSC's Iris, so
+    # the password policy and "must change" cannot be bypassed with ldappasswd. Everything a
     # login needs (posix attributes) is readable by authenticated and anonymous
     # clients, as with NSS on any real cluster.
     - name: Access control
@@ -101,13 +105,11 @@
             - >-
               {0}to attrs=userPassword
               by dn.exact="{{ pihpc_ldap_admin_dn }}" write
-              by self =xw
               by anonymous auth
               by * none
             - >-
               {1}to attrs=shadowLastChange
               by dn.exact="{{ pihpc_ldap_admin_dn }}" write
-              by self write
               by * read
             - >-
               {2}to *

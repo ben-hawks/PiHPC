@@ -17,6 +17,8 @@
       notify: Restart chrony server
 
     # (the head's clock is stepped from the controller in the common role)
+    - name: Clock (RTC, pihpc-settime, purge guard)
+      ansible.builtin.import_tasks: clock.yml
 
     - name: Attendee-network names (head and login nodes)
       ansible.builtin.template:

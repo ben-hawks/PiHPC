@@ -61,7 +61,10 @@ pihpc_path_scratch: /pscratch/sd
 pihpc_path_cfs: /global/cfs/cdirs
 pihpc_path_software: /global/common/software
 pihpc_scratch_purge_days: 14
-# Per-user disk quota on the head SSD, $HOME and $SCRATCH together (kernel user quota).
+# Battery RTC module on the head (Pi 4 GPIO I2C), e.g. "ds3231"; "" for none. Without one,
+# run `sudo pihpc-settime` after every boot at an event (purges wait for it).
+pihpc_head_rtc: ""
+# Per-user disk quota on the head SSD: everything a user owns there ($HOME, $SCRATCH, $CFS).
 # Change one user's limit with: setquota -u USER SOFT_KB HARD_KB ISOFT IHARD /
 pihpc_quota_enabled: true
 pihpc_quota_soft_gb: 10

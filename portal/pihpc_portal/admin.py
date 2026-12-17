@@ -29,6 +29,11 @@ def mfa_session_required(fn):
             flash("Administrative access requires multi-factor authentication. "
                   "Enroll MFA below, then sign out and back in.", "warn")
             return redirect(url_for("account") + "#mfa")
+        # pihpc-admin refuses admin actions without the token from an OTP login
+        if not g.get("admin_token"):
+            flash("Your administrator session has expired or predates your admin rights. "
+                  "Sign out and back in with your one-time password.", "warn")
+            return redirect(url_for("account"))
         return fn(*a, **kw)
     return wrapper
 
@@ -94,10 +99,14 @@ def register(app):
                               project=form("project") or None, admin=checkbox("admin"),
                               must_change=checkbox("must_change"))
             if res:
-                msg = "Created %s (uid %s), home %s." % (user, res.get("uidNumber"), res.get("home"))
+                flash("Created %s (uid %s), home %s." % (user, res.get("uidNumber"), res.get("home")),
+                      "ok")
                 if res.get("initial_password"):
-                    msg += " Initial password: %s" % res["initial_password"]
-                flash(msg, "ok")
+                    # Shown once on this page, never in the (cookie-stored) flash messages
+                    slip = {"accounts": [{"user": user, "password": res["initial_password"]}],
+                            "project": form("project") or None, "expires": None}
+                    net = app.pihpc_cfg.cluster.get("attendee_net") or {}
+                    return render_template("admin_event_slips.html", res=slip, net=net)
                 return redirect(url_for("admin_user", user=user))
             return redirect(url_for("admin_users"))
         q = (request.args.get("q") or "").strip().lower()
@@ -176,6 +185,9 @@ def register(app):
         if not USER_RE.match(user):
             abort(404)
         back = redirect(url_for("admin_user", user=user))
+        # Lock, delete, password reset and MFA reset end the user's portal sessions
+        if action in ("lock", "delete", "password", "mfa-reset"):
+            app.sessions.revoke_user(user)
         if action == "lock":
             helper_call("user-mod", "Locked %s." % user, user=user, lock=True)
         elif action == "unlock":

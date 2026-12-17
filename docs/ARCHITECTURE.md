@@ -96,18 +96,28 @@ Raspberry Pi Imager, so freshly flashed nodes come up at their final address bef
 
 * **LDAP** (OpenLDAP `slapd` on the head) is the single source of users and groups. Every node runs
   **SSSD** against it over StartTLS with the internal CA. UIDs and GIDs come from the managed range
-  (users `20000+`, projects `60000+`) and match on every node.
+  (users `20000+`, projects `60000+`) and match on every node. `pihpc-admin` keeps a high-water
+  mark in `/var/lib/pihpc/ids.json` and never hands out a UID or GID twice, so a new account can
+  never inherit files a deleted one left behind (a home kept by `user-del` without `purge`, or a
+  `$CFS` directory kept by `group-del`).
+* **Passwords change only on the portal** (or through `pihpc-admin user-passwd`). SSSD has
+  `chpass_provider = none` and the slapd ACLs give users no write access to `userPassword` or
+  `shadowLastChange`, so `passwd` on a node fails and the must-change and expiry rules can't be
+  bypassed with a direct LDAP modify.
 * The admin account created by Raspberry Pi Imager (`pihpc_admin_user`, UID 1000) is local-only. It is
   used by Ansible and never by cluster users.
 * **Projects**, as on NERSC: `m0001`, `m0002`, … Each is an LDAP posixGroup, a Slurm account
   (`sacctmgr`), and a `$CFS` directory. A user's default project is their default Slurm account.
 * Admins are members of the LDAP group `pihpc_admins`. That group grants access to the admin portal and
-  `sudo` on login nodes.
+  `sudo` on login nodes. The helper recognises it by name, even though its GID (59000 in the dev
+  cluster) sits below the managed project range.
 * **MFA**: TOTP via `pam_oath` on login nodes. The OATH secrets file is `/etc/pihpc/users.oath`,
   root-only, managed by `pihpc-admin`. Users enroll on the web portal, as on NERSC's Iris.
 * **sshproxy**: modelled on NERSC's. A user authenticates to the portal with password + OTP and
   receives an SSH certificate valid for 24 hours, signed by the cluster's SSH user CA. Login nodes
   trust it through `TrustedUserCAKeys`. A client script `sshproxy.sh` is downloadable from the portal.
+  A certificate always needs MFA: users who have not enrolled are told to set it up first, and the
+  API answers the same way whether or not a user has enrolled.
 * **Must change password**: a password set by staff (new account or reset) sets `shadowLastChange=0`.
   Until the user sets their own, the portal allows only *My account*, `pihpc-admin ssh-sign` and
   `mfa-enroll` refuse, and SSH login is refused in the PAM account phase by `pihpc-pwcheck`
@@ -134,7 +144,39 @@ Raspberry Pi Imager, so freshly flashed nodes come up at their final address bef
 | Login node         | `hidepid=invisible` on `/proc`; systemd per-user slice limits (CPU 200%, memory 512M by default) so nobody can monopolise the login node. |
 | Audit/logging      | auditd on all nodes; rsyslog forwards to the head (`/var/log/remote/<host>/`). |
 | Patching           | `unattended-upgrades` in `flat`/`gateway` modes. In `isolated` mode: re-run `stage.yml` while the head has internet, then `site.yml -e pihpc_upgrade=true` upgrades every node from the offline repo. |
-| Portal             | Unprivileged service user. Privileged actions go through `pihpc-admin` with a fixed sudo rule. CSRF tokens, secure cookies, login rate limiting, and an audit log of admin actions. |
+| Portal             | Unprivileged service user. Privileged actions go through `pihpc-admin` with a fixed sudo rule. Server-side sessions, CSRF tokens, secure cookies, login rate limiting, and an audit log of admin actions. See *Portal trust boundary* in section 7. |
+| Clock              | Time-based rules (scratch purge, account expiry and purge, certificate lifetimes) need a correct clock, and an offline Pi has none at boot. See *Clock* below. |
+
+### Clock
+
+A Pi has no battery-backed clock, and in `isolated` mode there is no NTP upstream. The head serves
+time to the cluster with chrony, so it has to be right first:
+
+* With an RTC module (a DS3231 on the head's I2C pins), set `pihpc_head_rtc: ds3231`. Ansible adds
+  the `i2c-rtc` overlay and removes `fake-hwclock`. At boot `pihpc-clock-check` trusts the RTC if it
+  reads a time after the install date.
+* Without one, an admin runs `sudo pihpc-settime` after power-on. With no argument it shows the time;
+  `--confirm` accepts it; `pihpc-settime "2027-03-14 09:30"` sets it (and the RTC if there is one).
+* Either way the marker `/run/pihpc/clock-confirmed` is written. The scratch purge and the event
+  account purge have `ConditionPathExists=` on it, so a head that booted in 1970 or last week never
+  deletes files or accounts by mistake. An Ansible run also writes the marker.
+
+### What is deliberately open
+
+PiHPC keeps the defaults of a real centre where they are what users will meet on Perlmutter, and
+explains them to users ([USER-GUIDE.md section 9](USER-GUIDE.md#9-what-other-users-can-see)) instead
+of tightening them:
+
+* No Slurm `PrivateData`: everyone sees every job's user, name, paths and `SubmitLine`.
+* Login umask `0002` (Debian user-private groups), inherited by jobs: new files in a setgid `$CFS`
+  are project-writable. `$CFS` has no sticky bit.
+* `/tmp` is shared per node; compute nodes have no `hidepid`, so jobs sharing a node in the
+  `shared` QOS see each other's command lines.
+* `/global/homes/<x>/` is listable, so user names are not secret.
+
+Some things are stricter than typical: `$HOME` and `$SCRATCH` are created `0700`, login nodes have
+`hidepid`, and `authorized_keys` is ignored for users in favour of sshproxy certificates. Admins on
+the head can read every user's files, as anywhere.
 
 ## 5. Storage (Perlmutter-style paths, NFS from the head)
 
@@ -145,14 +187,22 @@ Raspberry Pi Imager, so freshly flashed nodes come up at their final address bef
 | `/global/cfs/cdirs/<project>`   | `$CFS`     | Project space, group-owned, setgid.                |
 | `/global/common/software`       |            | Read-only on clients. Holds Lmod modulefiles and apps (`sph`, `pibrot`). |
 
-**Quotas.** `$HOME` and `$SCRATCH` are on the same head file system, so one kernel user quota
-(`usrquota`, set up by `nfs/tasks/quota.yml`) covers both: `pihpc_quota_soft_gb` 10 /
+**Quotas.** `$HOME`, `$SCRATCH` and `$CFS` are directories on the same head file system, so one
+kernel user quota (`usrquota`, set up by `nfs/tasks/quota.yml`) covers everything a user owns
+there, project files included: `pihpc_quota_soft_gb` 10 /
 `pihpc_quota_hard_gb` 12 GiB and 200k/250k files, with the default 7-day grace. A 10-minute
 timer (`pihpc-quota-sync`) gives users without limits the default, and writes each user's numbers to
 `/global/common/software/pihpc/quota/<user>` (mode 0640, group = the user), because NFSv4 clients
 have no `rquotad` to ask. `showquota` on the login nodes reads that file. Limits an admin sets by
 hand with `setquota` are left alone. If the kernel lacks quota support, the play warns and
 `showquota` reports usage only.
+
+**The exported file system.** By default the NFS trees live on the head's root file system (the
+USB SSD), so a user who fills their quota fills only their share, but many users together, or
+root-owned files such as snapshots, can still fill the disk the head's own services need. For
+anything beyond a booth, put `/global`, `/pscratch` and the snapshots on a separate partition or
+disk and mount it before running Ansible. Production centres keep user data off system disks for
+the same reason.
 
 ## 6. Slurm (as users experience it on Perlmutter)
 
@@ -182,6 +232,13 @@ hand with `setquota` are left alone. If the kernel lacks quota support, the play
 * License `display:1` on the vis node. The interactive demos (SPH, PiBrot) are heterogeneous jobs:
   the render rank runs on `vis` with `-L display`, and the compute ranks run on `cpu`. You can see
   them in `squeue` next to everyone else's work.
+* **Changing a job after submission.** Users can hold, release, shorten the time limit and change
+  other harmless fields with `scontrol update`. They can't change the QOS, partition or node
+  constraint of a pending job (`job_submit.lua`, `slurm_job_modify`), because those choose limits
+  and node types that were checked at submit time. Cancel and submit again; admins can change them.
+* **The vis node is login01.** `-C vis` and `-L display` jobs run on the login node that drives the
+  display, as on small centres where a visualisation node also takes logins. A heavy vis job slows
+  that login node down; `login02` is unaffected.
 * Helper commands, as at NERSC: `sqs` (formatted queue), `showquota` (usage and quota), and the
   `iris`-style `pihpc-projects` (projects with descriptions, default project, default QOS,
   CPU-hours used and fairshare).
@@ -198,6 +255,24 @@ hand with `setquota` are left alone. If the kernel lacks quota support, the play
   slips, end dates, purge), jobs (cancel, hold, release, requeue,
   change QOS), and nodes (drain/resume with reason). Every admin action is written to the audit log.
 * The app runs as user `pihpc_portal`. Its only privilege is `sudo /usr/local/sbin/pihpc-admin <subcommand>`.
+
+### Portal trust boundary
+
+The helper does not take the portal's word that a caller is an admin. When an admin signs in with
+password and OTP, `mfa-verify` mints an **admin token** (32 random bytes; the helper stores only its
+SHA-256 in `/var/lib/pihpc/admin-tokens.json`, valid `admin_token_hours`, 8 by default). The portal
+keeps the token in its server-side session and passes it with every call. For a call that arrives
+through the portal's sudo rule, the helper treats the caller as an admin only with a valid token, so
+a compromised portal process can't act as an admin who is not signed in. Tokens are revoked on
+logout, when the account is locked or deleted, and when another admin resets its password. Admins
+using `sudo pihpc-admin` on a login node don't need one.
+
+Sessions live on the server (`SessionRegistry`); the cookie only names one. Logout, a password
+change (other sessions), and an admin's lock, delete, password reset or MFA reset (all sessions)
+end sessions at once. A portal restart signs everyone out. Failed logins are limited per user and
+address (`login_max_failures`), per address (`login_ip_max_failures`), and per user across all
+addresses (`login_user_max_failures`, higher, so one attacker can't lock a user out from a single
+address). Login fails closed if the helper can't say whether the user has MFA.
 * It is built (`portal/pihpc_portal`, Flask on waitress) and installed by the `portal` role. That role
   sets up the service user, the sudo rule, a hardened systemd unit, the nginx TLS site (which also
   serves `/ca.crt`), audit log rotation, and the `users.oath` push to login nodes.
@@ -248,7 +323,7 @@ The vis node shows the SPH and PiBrot demos fullscreen through KMS (no desktop).
 `pihpc_demo` runs `pihpc-kiosk`. It loops: submit the demo as a heterogeneous Slurm job, wait for it, read the
 program-menu choice from `PIHPC_NEXT_FILE`, and run the next demo. The compute part of each demo is capped at `pihpc_kiosk_max_nodes` (4), so
 attendee jobs keep the rest of the cluster. Choosing "terminal" stops the loop and
-leaves the console login. Pressing the gamepad Guide/Back button on the idle console restarts it.
+leaves the console login. Pressing the gamepad Guide or Start button on the idle console restarts it.
 
 ## 9. Offline / isolated operation
 

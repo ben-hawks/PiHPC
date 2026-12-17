@@ -99,9 +99,10 @@ metrics_interval = 10       ; node-exporter scrape (s)
 sacct_interval = 60
 history_minutes = 30        ; sparkline length
 public_show_job_details = false   ; anonymous visitors see the queue without user/job names
-login_max_failures = 5      ; per user per window
+login_max_failures = 5      ; per user and address, per window
 login_window_seconds = 300
-login_ip_max_failures = 20
+login_ip_max_failures = 20  ; per address, any users
+login_user_max_failures = 30 ; per user, from any address
 ```
 
 The rest of the keys and their defaults are in `pihpc_portal/config.py`

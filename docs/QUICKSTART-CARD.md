@@ -66,7 +66,7 @@ cat hello-mpi-*.out && ./check.sh
 | Every job needs | `-C cpu`, plus a QOS: `-q debug` (30 min, 2 nodes) · `regular` (default, 4 h) · `shared` (1 node) · `interactive` (`salloc` only) |
 | Interactive | `salloc -C cpu -q interactive -N 1 -t 30`, then `srun …`, then `exit` |
 | Manage jobs | `sqs` · `sacct -j <id>` · `scancel <id>` · `showquota` · `pihpc-projects` |
-| Files | `$HOME` backed up · `$SCRATCH` work here, purged after 14 days · both share 10 GiB · `$CFS/<project>` shared |
+| Files | `$HOME` backed up · `$SCRATCH` work here, purged after 14 days · 10 GiB quota for all your files · `$CFS/<project>` shared |
 | SSH times out? | Too many quick reconnects: wait a minute. Back to a `tmux` session: `ssh` to `login01` or `login02` by name. |
 | Be nice | Nothing heavy on the login node. Give nodes back. Copy your results home with `scp`. |
 

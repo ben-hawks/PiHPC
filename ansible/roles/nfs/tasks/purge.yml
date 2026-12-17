@@ -24,6 +24,8 @@
       content: |
         [Unit]
         Description=PiHPC scratch purge
+        # Not with an unconfirmed clock (pihpc-settime): a wrong date deletes the wrong files
+        ConditionPathExists=/run/pihpc/clock-confirmed
         [Service]
         Type=oneshot
         Nice=19

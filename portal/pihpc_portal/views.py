@@ -62,30 +62,38 @@ def safe_next(target):
     return url_for("account")
 
 
-def complete_login(user, mfa):
+def complete_login(user, mfa, admin_token=None):
     nxt = session.get("next")
     session.clear()
     session.permanent = True
     session["user"] = user
     session["auth_time"] = int(time.time())
     session["mfa"] = bool(mfa)
+    session["sid"] = current_app.sessions.create(
+        user, current_app.pihpc_cfg.getint("session_hours"), admin_token)
     try:
         info = current_app.directory.get_user(user) or {}
     except Exception as exc:
         current_app.logger.warning("must-change check for %s failed: %s", user, exc)
         info = {}
     session["must_change"] = bool(info.get("must_change"))
-    current_app.limiter.success(user)
+    current_app.limiter.success(user, client_ip())
     current_app.logger.info("login ok user=%s ip=%s mfa=%s", user, client_ip(), mfa)
     return redirect(safe_next(nxt))
 
 
 def mfa_enrolled(user):
+    """True/False; raises HelperError if it cannot be determined (callers fail closed)."""
+    return bool(current_app.helper.call("mfa-verify", user, user=user).get("enrolled"))
+
+
+def mfa_status(user):
+    """For display only: True/False, or None if unknown."""
     try:
-        return bool(current_app.helper.call("mfa-verify", user, user=user).get("enrolled"))
+        return mfa_enrolled(user)
     except HelperError as exc:
         current_app.logger.warning("mfa status for %s failed: %s", user, exc)
-        return False
+        return None
 
 
 def sshproxy_script_path():
@@ -163,7 +171,14 @@ def register(app):
             app.logger.warning("login refused (expired) user=%s ip=%s", user, ip)
             flash("This account ended on %s." % info["expires"], "error")
             return render_template("login.html", username=user), 403
-        if mfa_enrolled(user):
+        try:
+            enrolled = mfa_enrolled(user)
+        except HelperError as exc:
+            # Fail closed: never fall back to a password-only login
+            app.logger.error("mfa status for %s failed: %s", user, exc)
+            flash("Sign-in is unavailable right now (cannot check MFA). Try again shortly.", "error")
+            return render_template("login.html", username=user), 503
+        if enrolled:
             nxt = session.get("next")
             session.clear()
             session["pending_user"] = user
@@ -188,10 +203,11 @@ def register(app):
         if wait:
             flash("Too many failed attempts. Try again in %d minutes." % (wait // 60 + 1), "error")
             return render_template("login_otp.html", username=user), 429
-        valid = False
+        valid, admin_token = False, None
         if OTP_RE.match(code):
             try:
-                valid = bool(app.helper.call("mfa-verify", user, user=user, code=code).get("valid"))
+                res = app.helper.call("mfa-verify", user, user=user, code=code)
+                valid, admin_token = bool(res.get("valid")), res.get("admin_token")
             except HelperError as exc:
                 flash(str(exc), "error")
                 return render_template("login_otp.html", username=user), 429
@@ -200,10 +216,16 @@ def register(app):
             app.logger.warning("otp failed user=%s ip=%s", user, ip)
             flash("Invalid one-time password.", "error")
             return render_template("login_otp.html", username=user), 401
-        return complete_login(user, mfa=True)
+        return complete_login(user, mfa=True, admin_token=admin_token)
 
     @app.route("/logout", methods=["POST"])
     def logout():
+        ent = app.sessions.revoke(session.get("sid"))
+        if ent and ent.get("admin_token") and g.user:
+            try:
+                app.helper.call("admin-logout", g.user, user=g.user, token=ent["admin_token"])
+            except HelperError as exc:
+                app.logger.warning("admin token revoke for %s failed: %s", g.user, exc)
         session.clear()
         flash("You have been signed out.", "ok")
         return redirect(url_for("status"))
@@ -233,7 +255,7 @@ def register(app):
         extra = _user_cache.get("acct:" + user, lambda: account_data(user))
         jobs = [j for j in app.collector.snapshot()["jobs"] if j["user"] == user]
         return render_template("account.html", info=info, groups=groups, jobs=jobs,
-                               mfa=mfa_enrolled(user), session_mfa=session.get("mfa"),
+                               mfa=mfa_status(user), session_mfa=session.get("mfa"),
                                must_change=session.get("must_change"), **extra)
 
     @app.route("/account/job", methods=["POST"])
@@ -258,9 +280,10 @@ def register(app):
         elif not old or not new:
             flash("Enter your current and new password.", "error")
         else:
-            if helper_call("user-passwd", "Password changed.", user=g.user, password=new,
-                           old_password=old):
+            if helper_call("user-passwd", "Password changed. Other sessions were signed out.",
+                           user=g.user, password=new, old_password=old):
                 session.pop("must_change", None)
+                app.sessions.revoke_user(g.user, keep=session.get("sid"))
         return redirect(url_for("account") + "#password")
 
     @app.route("/account/default-project", methods=["POST"])
@@ -294,16 +317,17 @@ def register(app):
         if not OTP_RE.match(code):
             flash("Enter the 6-digit code shown by your authenticator app.", "error")
             return redirect(url_for("account") + "#mfa")
-        if helper_call("mfa-enroll", "MFA enrolled. You will need a one-time password at every login.",
-                       user=g.user, action="confirm", code=code):
-            session["mfa"] = True
+        # Enrolling does not upgrade this session (it began with a password alone): sign
+        # in again with a one-time password for anything that needs MFA, like the admin panel.
+        helper_call("mfa-enroll", "MFA enrolled. Sign out and back in with a one-time password; "
+                    "you will need one at every login.", user=g.user, action="confirm", code=code)
         return redirect(url_for("account") + "#mfa")
 
     @app.route("/account/sshproxy", methods=["GET", "POST"])
     @login_required
     def account_sshproxy():
         if request.method == "GET":
-            return render_template("sshproxy.html", result=None, mfa=mfa_enrolled(g.user))
+            return render_template("sshproxy.html", result=None, mfa=mfa_status(g.user))
         password = request.form.get("password", "")
         otp = (request.form.get("otp") or "").strip() or None
         pubkey = (request.form.get("pubkey") or "").strip()
@@ -327,10 +351,10 @@ def register(app):
             if exc.code == 3:
                 app.limiter.fail(g.user, client_ip())
             flash(str(exc), "error")
-            return render_template("sshproxy.html", result=None, mfa=mfa_enrolled(g.user)), 400
+            return render_template("sshproxy.html", result=None, mfa=mfa_status(g.user)), 400
         except (OSError, subprocess.SubprocessError):
             flash("Could not generate a key pair on the server.", "error")
-            return render_template("sshproxy.html", result=None, mfa=mfa_enrolled(g.user)), 500
+            return render_template("sshproxy.html", result=None, mfa=mfa_status(g.user)), 500
         finally:
             if tmp:
                 shutil.rmtree(tmp, ignore_errors=True)
@@ -356,12 +380,12 @@ def register(app):
         if wait:
             return Response("too many failed attempts; retry in %ds\n" % wait, 429)
         pubkey = request.get_data(as_text=True).strip()
-        password, otp = secret, None
-        if mfa_enrolled(user):
-            if len(secret) < 7 or not OTP_RE.match(secret[-6:]):
-                app.limiter.fail(user, ip)
-                return Response("enter your password immediately followed by your 6-digit OTP\n", 401)
-            password, otp = secret[:-6], secret[-6:]
+        # Certificates always need password + OTP (pihpc-admin ssh-sign), so the answer
+        # here does not depend on, or reveal, whether the account has enrolled MFA.
+        if len(secret) < 7 or not OTP_RE.match(secret[-6:]):
+            app.limiter.fail(user, ip)
+            return Response("enter your password immediately followed by your 6-digit OTP\n", 401)
+        password, otp = secret[:-6], secret[-6:]
         try:
             res = app.helper.call("ssh-sign", user, user=user, password=password, otp=otp, pubkey=pubkey)
         except HelperError as exc:
@@ -369,7 +393,7 @@ def register(app):
                 app.limiter.fail(user, ip)
                 return Response("authentication failed: %s\n" % exc, 401)
             return Response("error: %s\n" % exc, 400)
-        app.limiter.success(user)
+        app.limiter.success(user, ip)
         return Response(res["certificate"] + "\n", 200, mimetype="text/plain")
 
     @app.errorhandler(400)

@@ -29,13 +29,17 @@ ssh -i ~/.ssh/pihpc {{ current_user }}@login01</pre>
 <div class="grid two">
   <section class="panel">
     <h2>Request a certificate</h2>
-    <p>Re-enter your password{% if mfa %} and a one-time password{% endif %}. Paste an OpenSSH public key to have it signed, or leave the box empty to have a new ed25519 key pair generated.</p>
+    {% if mfa is sameas false %}
+    <div class="banner warn">A certificate needs your password and a one-time password. <a href="{{ url_for('account') }}#mfa">Set up MFA</a> first.</div>
+    {% else %}
+    <p>Re-enter your password and a one-time password. Paste an OpenSSH public key to have it signed, or leave the box empty to have a new ed25519 key pair generated.</p>
     <form method="post" class="stack">{{ csrf() }}
       <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
-      {% if mfa %}<label>One-time password <input class="otp" type="text" name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code"></label>{% endif %}
+      <label>One-time password <input class="otp" type="text" name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code"></label>
       <label>Public key <span class="hint">Optional, e.g. the contents of <code>~/.ssh/id_ed25519.pub</code></span><textarea name="pubkey" rows="3" spellcheck="false" placeholder="ssh-ed25519 AAAA…"></textarea></label>
       <button type="submit">Get certificate</button>
     </form>
+    {% endif %}
   </section>
   <section class="panel">
     <h2>Command-line client</h2>
@@ -44,7 +48,6 @@ ssh -i ~/.ssh/pihpc {{ current_user }}@login01</pre>
 chmod +x sshproxy.sh
 ./sshproxy.sh -u {{ current_user }}
 ssh -i ~/.ssh/pihpc {{ current_user }}@login01</pre>
-    {% if not mfa %}<div class="banner warn">You have not enrolled MFA. <a href="{{ url_for('account') }}#mfa">Enroll now</a>.</div>{% endif %}
   </section>
 </div>
 {% endif %}

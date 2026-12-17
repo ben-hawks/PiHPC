@@ -75,8 +75,8 @@ NodeName={{ host }} NodeAddr={{ hostvars[host].pihpc_ip }} CPUs={{ cpus }} Board
 {% endfor %}
 
 # --- partitions (users don't name these; job_submit.lua picks one) ----------
-{% set user_qos = (pihpc_slurm_qos | map(attribute='name') | list) | join(',') %}
-PartitionName=cpu Nodes={{ groups['compute'] | join(',') }} Default=YES MaxTime=04:00:00 State=UP AllowQos={{ user_qos }}
+{% set all_qos = (pihpc_slurm_qos | map(attribute='name') | list) | join(',') %}
+PartitionName=cpu Nodes={{ groups['compute'] | join(',') }} Default=YES MaxTime=04:00:00 State=UP AllowQos={{ all_qos }}
 {% if groups['vis'] | length > 0 %}
-PartitionName=vis Nodes={{ groups['vis'] | join(',') }} Default=NO MaxTime=04:00:00 State=UP AllowQos={{ user_qos }}
+PartitionName=vis Nodes={{ groups['vis'] | join(',') }} Default=NO MaxTime=04:00:00 State=UP AllowQos={{ all_qos }}
 {% endif %}

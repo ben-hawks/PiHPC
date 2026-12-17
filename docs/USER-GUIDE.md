@@ -241,6 +241,9 @@ portal shows only **My account**, refuses SSH certificates, and SSH login says
 `Your password was set by the staff. Set your own at https://portal/ first`. The same applies
 after the staff reset your password.
 
+Change your password on the portal only. `passwd` on a login node doesn't work here, as at
+NERSC, where passwords are changed in Iris. Changing it signs out your other portal sessions.
+
 ### 3.4 Set up MFA (required for SSH)
 
 Like NERSC, PiHPC uses a one-time password (OTP) from an authenticator app on your phone.
@@ -254,8 +257,9 @@ password manager. The app works offline, so your phone doesn't need to be on any
 3. Type the 6-digit code from the app and click **Confirm enrollment**. The QR code expires
    after a few minutes; if it does, start again.
 
-From now on the portal asks for a code after your password. If you lose your phone, the
-staff can reset your MFA.
+Then sign out and sign in again: from now on the portal asks for a code after your password.
+You need MFA for SSH certificates too (section 4.2). If you lose your phone, the staff can reset
+your MFA.
 
 ## 4. Log in with SSH
 
@@ -381,15 +385,15 @@ leave those three lines out there.
 
 ### 4.5 What you see
 
-After logging in you see the "Tiny Titan" banner and a short summary:
+After logging in you see the PiHPC banner and a short summary:
 
 ```
  * You are on a LOGIN node. Build and submit here; run on compute nodes:
        sbatch -C cpu -q debug job.sh        salloc -C cpu -q interactive -N 1 -t 30
  * File systems:  $HOME (small, backed up)   $SCRATCH (fast, PURGED after 14 days)
-                  $CFS/<project> (project space)
+                  $CFS/<project> (project space)   quota 10 GiB for all your files
  * Software:      module avail     module load sph      examples in /global/common/software/examples
- * Your queue:    sqs        Usage/projects: showquota, sshare        Portal: https://portal.pihpc.internal
+ * Your queue:    sqs        Usage/projects: showquota, pihpc-projects        Portal: https://portal.pihpc.internal
  Nodes (alloc/idle/other/total): 0/28/0/28    Jobs running: 0  pending: 0
 ```
 
@@ -413,8 +417,8 @@ laptop, use `https://portal/` or `https://10.20.0.1/` for the portal.)
 | Variable | Path | Use it for |
 |---|---|---|
 | `$HOME` | `/global/homes/<first letter>/<user>` | scripts, source code, small results. Backed up nightly. |
-| `$SCRATCH` | `/pscratch/sd/<first letter>/<user>` | running jobs, big or temporary files. **Purged**: files not used for 14 days are deleted. |
-| `$CFS` | `/global/cfs/cdirs/<project>` | files shared with your project, e.g. `$CFS/m0001` |
+| `$SCRATCH` | `/pscratch/sd/<first letter>/<user>` | running jobs, big or temporary files. **Purged**: files neither read nor changed for 14 days are deleted. |
+| `$CFS` | `/global/cfs/cdirs` (your project's space is `$CFS/<project>`) | files shared with your project, e.g. `$CFS/m0001` |
 | | `/global/common/software` | software and the example jobs (read-only) |
 
 They are shared, so every node sees the same files. Work in `$SCRATCH`:
@@ -429,11 +433,11 @@ See how much you use and which projects and QOS you have:
 showquota
 ```
 
-`$HOME` and `$SCRATCH` share one **quota of 10 GiB and 200,000 files** (the two
-directories together). Past 10 GiB you have 7 days to tidy up; at 12 GiB, or after the
-7 days, writing fails with `Disk quota exceeded`. `showquota` shows where you stand (the
-numbers are refreshed every 10 minutes). `$CFS` project space has no quota, but please be
-reasonable.
+You have one **quota of 10 GiB and 200,000 files** for everything you own on the cluster's
+storage: `$HOME`, `$SCRATCH` and the files you create in `$CFS` project directories all count,
+because they live on the same disk. Past 10 GiB you have 7 days to tidy up; at 12 GiB, or
+after the 7 days, writing fails with `Disk quota exceeded`. `showquota` shows where you stand
+(the numbers are refreshed every 10 minutes).
 
 ## 6. Running jobs
 
@@ -536,6 +540,11 @@ exit
 | `sacct -j 1234` | a job's state and exit code, also after it ended |
 | `scancel 1234` | cancel job 1234 |
 | `sshare` | your project's fairshare |
+| `scontrol hold 1234` / `scontrol release 1234` | keep a pending job from starting, or let it go |
+| `scontrol update job=1234 TimeLimit=00:10:00` | shorten a pending job's time limit |
+
+You can't change a job's QOS, partition or node type (`-C`) after you submit it: you get
+`Job update refused: … Cancel the job and submit it again`. Do just that.
 
 The portal's **My account** page also lists your jobs (with Cancel, Hold and Release
 buttons) and your finished jobs from the last 7 days. The status page at
@@ -558,7 +567,9 @@ buttons) and your finished jobs from the last 7 days. The status page at
 
 ### 6.7 The vis node and the demos
 
-The monitor at the booth is driven by the **vis** node (`login01`). It plays two demos, SPH
+The monitor at the booth is driven by the **vis** node, which is also `login01`. A job with
+`-C vis` runs on that login node, so a heavy one slows down everyone logged in there; if
+`login01` feels slow, use `login02`. It plays two demos, SPH
 (fluid particles) and PiBrot (a Mandelbrot zoom), which you control with the gamepads. Each
 demo is an ordinary Slurm job: one rank draws on the vis node and the others compute on the
 `cpu` nodes. Look for `demo-sph` or `demo-pibrot` in:
@@ -700,7 +711,7 @@ The cluster is shared by everyone at the booth, and it has only 28 small nodes.
 - **Copy anything you want to keep** to your laptop before you leave. Files in `$SCRATCH` are
   deleted after 14 days unused, and the cluster is packed up after the event.
 - **Keep your password and OTP to yourself**, even on a teaching cluster. All activity is
-  logged.
+  logged. Section [9](#9-what-other-users-can-see) says what other users can see.
 - Exploring and breaking things is welcome, but only inside your own account.
 
 **What happens to your account and files after the event.** Event accounts stop working
@@ -718,3 +729,87 @@ over within a week after that, so nothing is kept. Copy what you want before the
 - Every example has a `README.md` that explains the science and the Slurm options.
 - After the event, NERSC's documentation (docs.nersc.gov) describes the same commands on
   Perlmutter.
+
+## 9. What other users can see
+
+PiHPC is a shared system, set up like a real HPC centre (NERSC Perlmutter is the model).
+Like those systems it is open by default in some places and private in others. This
+section says which, so you can decide what to put where.
+
+### 9.1 Slurm: your jobs are public, your environment is not
+
+PiHPC sets no `PrivateData` in `slurm.conf`, so every user can see every job, as at NERSC.
+
+| Anyone can see | Only you (and admins) can see |
+|---|---|
+| `squeue`: user, job name, state, nodes, pending reason | the job's environment variables |
+| `scontrol show job <id>`: `Command` (script path), `WorkDir`, `StdOut`/`StdErr` paths, `Comment`, account, QOS, resources | the batch script itself (`scontrol write batch_script <id>`) |
+| `sacct -j <id> -o SubmitLine`: the **complete `sbatch`/`salloc` command line**, including `--export=VAR=value`, `--comment` and script arguments | |
+
+Try it on one of your own jobs: `sacct -j <id> -o JobID,User,SubmitLine%120`.
+
+**Do:** pass secrets through a file only you can read (`chmod 600`), read at run time.
+**Don't:** put passwords or tokens in job names, comments, `--export=...=value`, script
+arguments, or the script itself (scripts get copied, shared and committed).
+`--export=NONE` keeps your login environment out of a job; it does not hide the command line.
+
+### 9.2 Processes
+
+On the login nodes `/proc` is mounted with `hidepid`: `ps` and `top` show only your own
+processes. **Compute nodes don't do this**: in the `shared` QOS several users' jobs run on
+one node, and anyone with a job there can see every process's command line. Never put a
+secret in a command's arguments (`mysql -pSECRET`, `curl -u user:SECRET`); let the tool
+prompt or read a file. Remember that interactive commands are also saved in
+`~/.bash_history`.
+
+### 9.3 File systems
+
+| Path | Created as | Who can get in |
+|---|---|---|
+| `$HOME` (`/global/homes/<x>/<user>`) | `drwx------` | only you |
+| `$SCRATCH` (`/pscratch/sd/<x>/<user>`) | `drwx------` | only you |
+| `$CFS/<project>` | `drwxrws---` `root:<project>` (setgid) | every member of the project, read **and write** |
+| `/tmp` on login and compute nodes | `drwxrwxrwt` | shared by everyone on that node |
+
+* The parent directories (`/global/homes/<x>/`) are listable, so user names are not secret.
+* A `chmod` on your `$HOME` or `$SCRATCH` applies to every user on the cluster.
+  `chmod 755` (or `chmod -R a+rX ~`) makes everything below readable: SSH keys, cloud
+  credentials, shell history. `chmod 711` hides file *names* but not files whose name can
+  be guessed (`.netrc`, `.aws/credentials`, `.pgpass`, ...) or learned from Slurm
+  (`WorkDir`, `StdOut`).
+* **umask.** Login sessions get `umask 0002` (Debian's default for users with a private
+  group), and batch jobs inherit the umask of the shell that ran `sbatch`. New files are
+  then group-writable: harmless in your private directories (the group is just you), but
+  in a setgid `$CFS` directory that group is your whole project. Put `umask 027` (or
+  `077`) in `~/.bashrc` if you want new files private by default, and share deliberately.
+* There are no ACLs to share with one person: NFSv4 clients don't support `setfacl`.
+  Share through your project's `$CFS`, or ask staff for a project.
+* NFS uses `root_squash`: root on a client node cannot read your files over NFS. Cluster
+  admins on the head node still can, as on any system; don't store what you wouldn't
+  give the staff.
+* `/tmp` is shared per node and not cleaned per job. Use `mktemp` (creates `600` files),
+  or better `$SCRATCH`, and never fixed names like `/tmp/out.txt`.
+* `$SCRATCH` is purged and `$HOME` is backed up nightly by the staff: secrets belong in
+  `$HOME` with mode `600`, not in scratch.
+
+### 9.4 SSH keys and certificates
+
+Logins use your password and OTP, or a 24-hour **sshproxy certificate**, and PiHPC ignores `~/.ssh/authorized_keys`
+for users, so a stolen key can't log in *here*. Keys for GitHub and other systems still
+live in `~/.ssh`: keep the directory `700`, private keys `600`, and use a passphrase
+(`ssh-keygen -p -f <key>`). Never copy a shared or deploy key into your account.
+
+### 9.5 Check yourself
+
+```bash
+ls -ld ~ $SCRATCH                                     # want drwx------
+find ~ $SCRATCH -perm -o+r -not -type l | head        # world-readable files
+find ~ -maxdepth 2 \( -name '.netrc' -o -name '.pgpass' -o -name 'credentials' -o -name 'id_*' \) -not -name '*.pub' -perm /077 -ls
+ls -l ~/.bash_history                                 # want -rw-------
+umask                                                 # 0002 by default here
+sacct -X -S now-7days -o JobID,SubmitLine%150         # what others can read about your jobs
+git log -p --all | grep -i -E 'password|token|secret' # in your repositories
+```
+
+If a secret did leak: **revoke or rotate it first**, then clean up (permissions, history,
+git), and tell the owner of the service.

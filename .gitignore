@@ -6,3 +6,5 @@ tests/rendered/
 __pycache__/
 *.pyc
 tests/secrets/
+# Ansible fact cache (ansible.cfg)
+ansible/.facts/

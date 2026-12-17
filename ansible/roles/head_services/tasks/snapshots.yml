@@ -12,11 +12,15 @@
       src={{ pihpc_path_homes }}/
       dst=/srv/pihpc/snapshots
       today=$(date +%F)
-      mkdir -p "$dst"
+      # Root-only: snapshots keep every user's private files
+      install -d -m 0700 "$dst"
+      chmod 0700 "$dst"
       latest=$(ls -1d "$dst"/20* 2>/dev/null | tail -n1 || true)
       # Copies are owned by root, so files a user deletes stop counting against
-      # their disk quota at once. To restore: rsync back, then chown -R USER:USER.
-      rsync -aH --no-owner --no-group --delete ${latest:+--link-dest="$latest"} "$src" "$dst/$today/"
+      # their disk quota at once. setuid/setgid bits are stripped, or a user's
+      # 4755 file would become a setuid-root program here.
+      # To restore: rsync back, then chown -R USER:USER.
+      rsync -aH --no-owner --no-group --chmod=ug-s --delete ${latest:+--link-dest="$latest"} "$src" "$dst/$today/"
       ls -1d "$dst"/20* | head -n -7 | xargs -r rm -rf
 
 - name: Snapshot timer

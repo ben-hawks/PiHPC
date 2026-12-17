@@ -84,7 +84,7 @@ less README.md
 
 | Path | Variable | Use it for | Don't use it for |
 |---|---|---|---|
-| `/global/homes/<u>/<user>` | `$HOME` | source code, scripts, small results you want backed up | job I/O, big files (it shares a 10 GiB quota with `$SCRATCH`; see `showquota`) |
+| `/global/homes/<u>/<user>` | `$HOME` | source code, scripts, small results you want backed up | job I/O, big files (one 10 GiB quota covers all your files; see `showquota`) |
 | `/pscratch/sd/<u>/<user>` | `$SCRATCH` | running jobs, checkpoints, large temporary data | anything you can't regenerate: **purged** after 14 days unused |
 | `/global/cfs/cdirs/<project>` | `$CFS` | data shared with your project group (reference genomes, final results) | per-job temporary files |
 | `/global/common/software` | | read-only software and these examples | writing (read-only on clients) |

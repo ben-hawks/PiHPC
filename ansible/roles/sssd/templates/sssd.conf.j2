@@ -10,7 +10,8 @@ filter_groups = root
 [domain/{{ pihpc_cluster_name }}]
 id_provider = ldap
 auth_provider = ldap
-chpass_provider = ldap
+# Passwords are changed on the portal only (as on NERSC Iris); passwd on a node refuses
+chpass_provider = none
 access_provider = ldap
 ldap_uri = ldap://ldap.{{ pihpc_domain }}
 ldap_search_base = {{ pihpc_ldap_base_dn }}
