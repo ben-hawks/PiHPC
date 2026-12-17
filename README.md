@@ -195,7 +195,8 @@ a Waveshare RTC WatchDog HAT (B) with a DS3231 clock (`pihpc_head_rtc: ds3231` i
    `pihpc_initial_admins`. The initial password is in `ansible/secrets/initial-password-<user>`, and
    you must change it.
 2. Enroll MFA (TOTP) on the portal, then create users and projects in the admin panel. For an
-   event, create a project, then use **Admin → Event accounts** to make a batch of accounts
+   event, create a project just for its accounts (not `m0001`: everyone in a project can read
+   its `$CFS`), then use **Admin → Event accounts** to make a batch of accounts
    (`ws01`, `ws02`, …) with an end date, and print the slips. Users must set their own password
    at first login. The accounts stop working after the end date and are deleted, with their
    files, 7 days later.
