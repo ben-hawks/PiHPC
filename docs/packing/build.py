@@ -262,11 +262,11 @@ def service_layer(n):
         s.rect(24.0, 0.6, 5.0, 3.5, "console", "Gamepad 1", None, num=3)
         s.rect(24.0, 4.4, 5.0, 3.5, "console", "Gamepad 2", None)
         s.rect(0.6, 8.6, 11.5, 2.2, "power", "Power strip (service)", "head PSU · both switches · monitor PD", num=4)
-        s.rect(0.6, 11.2, 11.5, 3.7, "user", "Table kit", ["4 table switches TL-SG105", "4 x 5 V adapters",
-               "4 x USB-to-barrel cords (power bank)"], num=5)
+        s.rect(0.6, 11.0, 11.5, 4.1, "user", "Table kit", ["4 TL-SG108, stacked flat (6.2 x 4.0 in)", "4 x 9 V adapters",
+               "4 x USB-C PD 9 V barrel cords"], num=5)
         s.rect(12.6, 8.6, 5.4, 6.3, "compute", "Spares box", ["1 Pi 3B (bagged)", "printed SD box (8)", "3 micro-USB"], num=6)
-        s.rect(18.4, 8.6, 5.2, 6.3, "user", "Table cables", ["16 x 2 m blue", "velcro bundles", "of 4"], num=7)
-        s.rect(24.0, 8.6, 5.0, 6.3, "user", "Loaner kit", ["4 USB-C Ethernet", "1 spare AX88179", "1 spare SFP", "module"], num=8)
+        s.rect(18.4, 8.6, 5.2, 6.3, "user", "Table cables", ["28 x 2 m blue, slim", "velcro bundles", "of 7"], num=7)
+        s.rect(24.0, 8.6, 5.0, 6.3, "user", "Loaner kit", ["6 USB-C Ethernet", "1 spare AX88179", "1 spare SFP", "module"], num=8)
         s.legend(0, SH + 2.0, ["compute", "power", "user", "console"])
     elif n == 2:
         s.case(SW, SH, "Service case · layer 2 (lift-out tray, 2.2 in)", "lift out by the tabs to reach layer 1")
@@ -349,7 +349,7 @@ def booth():
         wire([(tx + 3.55, 14.9), (tx + 3.55, 15.7)], blue)
     s.text(13.0, 14.7, "50 ft blue runs to the tables, taped down", size=11, color=blue, weight="bold")
     for i, tx in enumerate(tables):
-        box(tx, 15.7, 7.1, 3.2, "user", f"Table {i+1}", ["TL-SG105: 1 uplink + 4 seats",
+        box(tx, 15.7, 7.1, 3.2, "user", f"Table {i+1}", ["TL-SG108: 1 uplink + 7 seats",
             "laptops: Wi-Fi stays on", "for the internet"])
     notes = [("Two networks, never joined:", True), ("green = cluster (core switch),", False),
              ("blue = attendees (user switch).", False), ("No cable between the two switches.", True),
@@ -443,15 +443,15 @@ def cards_html():
                    "Head module off the tray and into your carry-on.",
                    "Monitor in its sleeve in the lid; tick the list; latch."]
     l1_contents = ["1  Extension cord 25 ft", "2  4 blue Cat6 50 ft (2 coils of 2)", "3  2 gamepads",
-                   "4  Service power strip", "5  Table kit: 4 TL-SG105, adapters, USB barrel cords",
-                   "6  Spares box: 1 Pi 3B, SD cards, micro-USB", "7  16 blue 2 m table cables",
-                   "8  Loaner kit: 4 USB-C Ethernet, spare AX88179, spare SFP module"]
+                   "4  Service power strip", "5  Table kit: 4 TL-SG108, adapters, USB-C PD barrel cords",
+                   "6  Spares box: 1 Pi 3B, SD cards, micro-USB", "7  28 blue 2 m table cables",
+                   "8  Loaner kit: 6 USB-C Ethernet, spare AX88179, spare SFP module"]
     l1_setup = ["Tape the fingerprint sign to the front of the service case.",
                 "One table switch per table, in the middle; power it from a table outlet "
-                "or a USB power bank with the barrel cord.",
+                "or a USB-C PD power bank (9 V) with the barrel cord.",
                 "Run a 50 ft blue cable from each table switch to user switch ports 4-7. "
                 "Tape it down across walkways.",
-                "Four blue 2 m cables per table, one per seat; a quick-start card at every seat.",
+                "Seven blue 2 m cables per table, one per seat; a quick-start card at every seat.",
                 "Loaner USB-C Ethernet adapters for laptops without a port: note who has them.",
                 "Test one seat: a laptop gets 10.20.0.x, https://portal loads, ssh login works."]
     l1_repack = ["Collect loaner adapters and count them.",
@@ -466,7 +466,7 @@ def cards_html():
                 ["compute-case-b.svg", "compute-case-elevation.svg"], b_contents, compute_setup("B"),
                 compute_repack, "Hot spares in stack 4 are flashed and labelled but not in the inventory. "
                 "To swap one in, move the failed board's SD card into it (the card holds its identity)."),
-           card("Service case · tray and lid", "Pelican 1615 Air · checked bag, about 40 lb packed",
+           card("Service case · tray and lid", "Pelican 1615 Air · checked bag, about 42 lb packed",
                 ["service-case-lid.svg", "service-case-layer2.svg"],
                 tray_contents, tray_setup, tray_repack, "head01 holds every account, home directory and the "
                 "cluster CA. The head module comes off the tray and travels in your carry-on, "

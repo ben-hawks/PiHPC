@@ -25,7 +25,7 @@ Node.
 |---|---|---|---|---|
 | Compute A | 1615 Air | checked | about 36 lb | `login01`, `login02` + `nid0001`–`nid0014`, cabinet switch, 3 chargers, strip |
 | Compute B | 1615 Air | checked | about 36 lb | `nid0015`–`nid0028` + 2 hot spares, cabinet switch, 3 chargers, strip |
-| Service | 1615 Air | checked (head module in your carry-on) | about 40 lb | `head01` (Pi 4) + SSD, core switch, user switch, table kit, 50 ft cables, monitor, gamepads, keyboard, cords, spares, tools |
+| Service | 1615 Air | checked (head module in your carry-on) | about 42 lb | `head01` (Pi 4) + SSD, core switch, user switch, table kit, 50 ft cables, monitor, gamepads, keyboard, cords, spares, tools |
 
 The weights come from the BOM spreadsheet's Summary tab. They are estimates until you weigh
 the packed cases: airlines charge from 50 lb.
@@ -49,7 +49,7 @@ These are the sizes everything is laid out from. All are manufacturer specs, che
 | Anker 360 60 W (A2123) | 99 x 70 x 26 mm, C7 figure-8 cord | 3 per compute case |
 | TP-Link TL-SG108E | 158 x 101 x 25 mm | service case (core switch) |
 | TP-Link TL-SG108 | 158 x 101 x 25 mm | service case (user switch) |
-| TP-Link TL-SG105 | 100 x 98 x 25 mm, 5 V barrel supply | 4 in the table kit |
+| TP-Link TL-SG108 | 158 x 101 x 25 mm (6.22 x 3.98 x 0.98 in), 9 V barrel supply on TP-Link's US listing (check the label) | 4 in the table kit, stacked flat: 6.2 x 4.0 x 3.9 in |
 | USB 3 Gigabit Ethernet adapter (AX88179) | dongle on a short cable | `head01`, `login01`, `login02` |
 | TP-Link TL-SM331T RJ45 SFP module | fits the SG2218's SFP slot | case A uplink |
 | MSI PRO MP165 E6 | 356.5 x 210.4 x 13.9 mm, 0.78 kg | service case lid |
@@ -73,6 +73,9 @@ These are the sizes everything is laid out from. All are manufacturer specs, che
 **Service case:**
 - The bottom layer is 5.2 in of pick-and-pluck foam and the top tray 2.2 in, which together fill
   the 7.38 in base. Two 50 ft Cat6 coils stacked are about 3.5 in tall.
+- The four TL-SG108 table switches stack flat into a 6.2 x 4.0 x 3.9 in block, inside layer 1's
+  5.2 in. The table kit slot is 11.5 x 4.1 in, so their adapters and barrel cords lie beside the
+  stack. Slim (28 AWG) seat cables keep 28 of them inside the table-cables slot.
 - The 0.55 in thick monitor rides in the 2.0 in lid.
 - About a third of the tray is free, for a spare monitor or a laptop.
 
@@ -121,7 +124,7 @@ These are the sizes everything is laid out from. All are manufacturer specs, che
 - **Power:**
   - A 25 ft extension cord from one wall outlet feeds three strips, one per case.
   - The service strip powers the Pi 4 supply, both switches and the monitor's USB-C PD charger. The monitor ships without a power adapter.
-  - Each table switch takes its own 5 V adapter at a table outlet, or a USB power bank through the barrel cord.
+  - Each table switch takes its own adapter at a table outlet, or a USB-C power bank through the 9 V PD barrel cord. The bank must offer 9 V over USB-C Power Delivery; a 5 V-only bank will not start the switch.
   - Peak draw for everything at the booth is about 180 W, so one ordinary 15 A outlet is plenty.
 - **Kiosk:** the monitor and gamepads plug into `login01`, at the top of stack 1 in case A.
 - **Venue network:** in `isolated` mode (the default) nothing connects to the venue network. Attendee laptops keep using the venue Wi-Fi for the internet: the attendee network hands out no default route. In `gateway` mode the head reaches the venue over its Wi-Fi (`pihpc_gateway_uplink_iface`, `wlan0` by default). For wired venue Ethernet, add a second USB adapter: `eth1` is the attendee network, and the playbook refuses to use it for both.
@@ -135,8 +138,8 @@ for the web portal and `ssh login` for a login node (DNS hands out both login no
 1. Put a table switch in the middle of each table and power it.
 2. Run a 50 ft blue cable from each table switch to user switch ports 4–7. Tape it down wherever
    people walk.
-3. Plug four blue 2 m cables into each table switch, one per seat. Put a quick-start card at
-   every seat.
+3. Plug seven blue 2 m cables into each table switch, one per seat: 28 seats over four tables.
+   Put a quick-start card at every seat.
 4. Hand out the loaner USB-C Ethernet adapters to laptops without a port, and note who has them.
 5. Tape the fingerprint sign to the front of the service case (see below).
 6. Test one seat with a staff laptop: it should get a 10.20.0.x address with no gateway,

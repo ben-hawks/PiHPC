@@ -32,13 +32,13 @@
 <text x="226.5" y="341.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">head PSU · both switches · monitor PD</text>
 <circle cx="62.4" cy="305.4" r="10" fill="#1f2933"/>
 <text x="62.4" y="309.4" font-size="11" text-anchor="middle" font-weight="bold" fill="#ffffff">4</text>
-<rect x="54.0" y="375.0" width="345.0" height="111.0" rx="4" fill="#d2f1ee" stroke="#0f766e" stroke-width="1.5"/>
+<rect x="54.0" y="369.0" width="345.0" height="123.0" rx="4" fill="#d2f1ee" stroke="#0f766e" stroke-width="1.5"/>
 <text x="226.5" y="413.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#1f2933">Table kit</text>
-<text x="226.5" y="427.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">4 table switches TL-SG105</text>
-<text x="226.5" y="441.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">4 x 5 V adapters</text>
-<text x="226.5" y="455.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">4 x USB-to-barrel cords (power bank)</text>
-<circle cx="62.4" cy="383.4" r="10" fill="#1f2933"/>
-<text x="62.4" y="387.4" font-size="11" text-anchor="middle" font-weight="bold" fill="#ffffff">5</text>
+<text x="226.5" y="427.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">4 TL-SG108, stacked flat (6.2 x 4.0 in)</text>
+<text x="226.5" y="441.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">4 x 9 V adapters</text>
+<text x="226.5" y="455.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">4 x USB-C PD 9 V barrel cords</text>
+<circle cx="62.4" cy="377.4" r="10" fill="#1f2933"/>
+<text x="62.4" y="381.4" font-size="11" text-anchor="middle" font-weight="bold" fill="#ffffff">5</text>
 <rect x="414.0" y="297.0" width="162.0" height="189.0" rx="4" fill="#d6e6f7" stroke="#2f6aa8" stroke-width="1.5"/>
 <text x="495.0" y="374.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#1f2933">Spares box</text>
 <text x="495.0" y="388.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">1 Pi 3B (bagged)</text>
@@ -48,14 +48,14 @@
 <text x="422.4" y="309.4" font-size="11" text-anchor="middle" font-weight="bold" fill="#ffffff">6</text>
 <rect x="588.0" y="297.0" width="156.0" height="189.0" rx="4" fill="#d2f1ee" stroke="#0f766e" stroke-width="1.5"/>
 <text x="666.0" y="374.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#1f2933">Table cables</text>
-<text x="666.0" y="388.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">16 x 2 m blue</text>
+<text x="666.0" y="388.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">28 x 2 m blue, slim</text>
 <text x="666.0" y="402.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">velcro bundles</text>
-<text x="666.0" y="416.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">of 4</text>
+<text x="666.0" y="416.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">of 7</text>
 <circle cx="596.4" cy="305.4" r="10" fill="#1f2933"/>
 <text x="596.4" y="309.4" font-size="11" text-anchor="middle" font-weight="bold" fill="#ffffff">7</text>
 <rect x="756.0" y="297.0" width="150.0" height="189.0" rx="4" fill="#d2f1ee" stroke="#0f766e" stroke-width="1.5"/>
 <text x="831.0" y="367.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#1f2933">Loaner kit</text>
-<text x="831.0" y="381.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">4 USB-C Ethernet</text>
+<text x="831.0" y="381.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">6 USB-C Ethernet</text>
 <text x="831.0" y="395.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">1 spare AX88179</text>
 <text x="831.0" y="409.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">1 spare SFP</text>
 <text x="831.0" y="423.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">module</text>
