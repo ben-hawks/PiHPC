@@ -62,7 +62,7 @@ through a USB Ethernet adapter (`pihpc_user_iface`, `eth1`). It is on whenever t
 
 | Zone | Subnet | Who is on it | What it can reach |
 |---|---|---|---|
-| Cluster | 10.10.0.0/24, core switch | every node, the admin laptop | everything, per role |
+| Cluster | 10.10.0.0/24, core switch | every node, the admin laptop, the switches' admin pages | everything, per role; only the head and the admin laptop reach the switches |
 | Attendee | 10.20.0.0/24, user switch | laptops, `head01`, login nodes | the head's HTTP/HTTPS, DNS, NTP and DHCP; SSH on the login nodes |
 
 * **No routing.** IP forwarding stays off on the login nodes, and the head forwards only in
@@ -176,6 +176,12 @@ of tightening them:
 * `/tmp` is shared per node; compute nodes have no `hidepid`, so jobs sharing a node in the
   `shared` QOS see each other's command lines.
 * `/global/homes/<x>/` is listable, so user names are not secret.
+
+The cluster network itself is not encrypted: NFS, Slurm and MPI traffic cross the switches in the
+clear, as on most clusters. Anyone who controlled a switch could copy it with port mirroring, so
+the managed switches have their own admin password and fixed addresses, and every node users can
+log in to or run jobs on refuses connections to them ([SWITCHES.md](SWITCHES.md)). Users cannot capture traffic from a
+node: that needs root.
 
 Some things are stricter than typical: `$HOME` and `$SCRATCH` are created `0700`, login nodes have
 `hidepid`, and `authorized_keys` is ignored for users in favour of sshproxy certificates. Admins on

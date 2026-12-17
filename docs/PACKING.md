@@ -191,6 +191,11 @@ day with seat changes does not run out.
 Pulling power from a running Pi can corrupt its SD card. A running head can also lose recent
 accounting and LDAP writes.
 
+## Before the first trip
+
+- [ ] Managed switches set up: admin password, fixed address, firmware, case A's SFP module
+      tested ([SWITCHES.md](SWITCHES.md)). Repeat for a switch that was reset or replaced.
+
 ## Repacking checklist
 
 - [ ] Every node shut down as above, all strips off.

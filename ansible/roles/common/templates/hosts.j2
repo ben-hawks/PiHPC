@@ -9,3 +9,10 @@ ff02::2		ip6-allrouters
 {{ hostvars[host].pihpc_ip }}	{{ host }}.{{ pihpc_domain }} {{ host }}{% if host == pihpc_head %} {% for alias in pihpc_service_aliases %}{{ alias }}.{{ pihpc_domain }} {{ alias }} {% endfor %}{% endif %}{% if host in groups['login'] %} login.{{ pihpc_domain }} login{% endif %}
 
 {% endfor %}
+{% if pihpc_switches %}
+
+# Managed switches: admin pages for staff only (docs/SWITCHES.md)
+{% for sw in pihpc_switches %}
+{{ sw.ip }}	{{ sw.name }}.{{ pihpc_domain }} {{ sw.name }}
+{% endfor %}
+{% endif %}

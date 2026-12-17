@@ -800,7 +800,14 @@ for users, so a stolen key can't log in *here*. Keys for GitHub and other system
 live in `~/.ssh`: keep the directory `700`, private keys `600`, and use a passphrase
 (`ssh-keygen -p -f <key>`). Never copy a shared or deploy key into your account.
 
-### 9.5 Check yourself
+### 9.5 The network
+
+Traffic between cluster nodes, including your files over NFS, is not encrypted, as on most
+clusters. Other users cannot read it: capturing traffic needs root on a node, and only staff can
+log in to the network switches. Encrypt anything sensitive yourself before you copy it here, and
+use `ssh` or `scp`, never plain-text tools, from your laptop.
+
+### 9.6 Check yourself
 
 ```bash
 ls -ld ~ $SCRATCH                                     # want drwx------

@@ -25,6 +25,7 @@ plays them on the display node. See [CREDITS.md](CREDITS.md).
 | [`docs/QUICKSTART-CARD.md`](docs/QUICKSTART-CARD.md) | one-page table-top card: connect, log in, first job |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | node roles, networking, security layers, Slurm policy, portal, offline operation |
 | [`docs/PACKING.md`](docs/PACKING.md) | the travel build: what goes in each Pelican case, wiring, power-on order, printable case cards |
+| [`docs/SWITCHES.md`](docs/SWITCHES.md) | one-time setup of the managed switches: admin password, fixed address, firmware |
 | [`hardware/3d/`](hardware/3d/) | 3D-printed parts (stack bases, switch clamps, SD box, optional blade racks) |
 | [`hardware/plate/`](hardware/plate/) | laser-cut mounting plate for the compute cases: DXF, STEP, drawing, ordering from SendCutSend or JLCCNC |
 | [`examples/`](examples/) | 14 example jobs across domains (MPI, HPL, CFD, MD, DFT, genomics, ML, I/O) |
@@ -128,6 +129,10 @@ the example jobs, into a signed apt repository at `/srv/pihpc/repo` on the head.
 whenever you add packages or want updates.
 
 ## 5. Build the cluster
+
+0. **Managed switches.** Give each one its admin password and fixed address first
+   ([docs/SWITCHES.md](docs/SWITCHES.md)). Skip this for unmanaged switches and set
+   `pihpc_switches: []`.
 
 1. **Head first.** Move the head's Ethernet to the cluster switch (keep Wi-Fi if you use
    `gateway`), then run:

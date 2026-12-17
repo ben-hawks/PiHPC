@@ -3,6 +3,10 @@
 # Flash every Pi with the same Raspberry Pi OS image using Raspberry Pi Imager,
 # setting: hostname (below), the admin user (pihpc_admin_user), and your SSH public key.
 #
+# Managed switch? Set it up as in docs/SWITCHES.md and list it in pihpc_switches
+# (group_vars/all.yml); for an unmanaged one set pihpc_switches: []. Here the head is
+# also the login node, so it is blocked from the switches too: manage them from a laptop.
+#
 # pihpc_ip              the node's address on the cluster network
 # pihpc_bootstrap_host  how to reach the node *before* the first run has set its
 #                    static address (mDNS works out of the box on Raspberry Pi OS)

@@ -1,4 +1,29 @@
 ---
+# Managed switches (docs/SWITCHES.md): their admin addresses must be usable before the
+# firewall and DNS rely on them.
+- name: Switch addresses are on the cluster network, unique, and outside the DHCP pool
+  ansible.builtin.assert:
+    that: pihpc_switch_problems | length == 0
+    fail_msg: "pihpc_switches: {{ pihpc_switch_problems | join('; ') }}"
+    quiet: true
+  vars:
+    pihpc_switch_problems: >-
+      {%- macro n(a) -%}{%- set o = a.split('.') | map('int') | list -%}{{ ((o[0] * 256 + o[1]) * 256 + o[2]) * 256 + o[3] }}{%- endmacro -%}
+      {%- set ns = namespace(out=[], seen=[]) -%}
+      {%- set nodes = groups['all'] | map('extract', hostvars, 'pihpc_ip') | list -%}
+      {%- set net = n(pihpc_cluster_subnet.split('/')[0]) | int -%}
+      {%- set size = 2 ** (32 - (pihpc_cluster_subnet.split('/')[1] | int)) -%}
+      {%- set pool = pihpc_dhcp_pool.split(',') -%}
+      {%- for sw in pihpc_switches -%}
+      {%- set x = n(sw.ip) | int -%}
+      {%- if x < net or x >= net + size -%}{%- set ns.out = ns.out + [sw.name ~ ' ' ~ sw.ip ~ ' is not in ' ~ pihpc_cluster_subnet] -%}{%- endif -%}
+      {%- if n(pool[0]) | int <= x <= n(pool[1]) | int -%}{%- set ns.out = ns.out + [sw.name ~ ' ' ~ sw.ip ~ ' is in pihpc_dhcp_pool'] -%}{%- endif -%}
+      {%- if sw.ip in nodes or sw.ip in ns.seen -%}{%- set ns.out = ns.out + [sw.name ~ ' ' ~ sw.ip ~ ' is already in use'] -%}{%- endif -%}
+      {%- set ns.seen = ns.seen + [sw.ip] -%}
+      {%- endfor -%}
+      {{ ns.out }}
+  run_once: true
+
 # Static addressing on the cluster network through NetworkManager.
 # Changing the address drops the SSH session, so the change is applied
 # asynchronously and we wait for the node to come back.

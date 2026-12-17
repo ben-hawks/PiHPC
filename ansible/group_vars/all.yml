@@ -38,6 +38,16 @@ pihpc_user_lease: 4h
 pihpc_head_user_ip: "{{ hostvars[pihpc_head].pihpc_user_ip | default('') }}"
 pihpc_ssh_rate: 10/minute                  # new SSH connections per source address (burst 20)
 
+# --- managed switches (docs/SWITCHES.md) -----------------------------------------
+# Fixed addresses for the switches' admin pages on the cluster network, set on each
+# switch by hand (outside pihpc_dhcp_pool). They get names in DNS for staff, and every
+# node users can log in to or run jobs on refuses new connections to them (all but a
+# dedicated head), so no job can reach a switch's admin page. [] for unmanaged switches.
+pihpc_switches:
+  - {name: sw-core, ip: 10.10.0.11, model: TP-Link TL-SG108E, where: service case}
+  - {name: sw-cab-a, ip: 10.10.0.12, model: TP-Link SG2218, where: compute case A}
+  - {name: sw-cab-b, ip: 10.10.0.13, model: TP-Link SG2218, where: compute case B}
+
 # Service aliases (all on the head node), as real sites name services, not machines
 pihpc_head: "{{ groups['head'][0] }}"
 pihpc_head_ip: "{{ hostvars[pihpc_head].pihpc_ip }}"
@@ -109,6 +119,9 @@ pihpc_node_exporter_port: 9100
 pihpc_secrets_dir: "{{ playbook_dir }}/secrets"
 pihpc_ldap_admin_password: "{{ lookup('ansible.builtin.password', pihpc_secrets_dir ~ '/ldap_admin chars=ascii_letters,digits length=32') }}"
 pihpc_slurmdb_password: "{{ lookup('ansible.builtin.password', pihpc_secrets_dir ~ '/slurmdb chars=ascii_letters,digits length=32') }}"
+# Admin password for the managed switches (docs/SWITCHES.md). Ansible only generates it;
+# you type it into each switch. 15 characters: the TL-SG108E's limit is 16.
+pihpc_switch_password: "{{ lookup('ansible.builtin.password', pihpc_secrets_dir ~ '/switch_admin chars=ascii_letters,digits length=15') }}"
 pihpc_portal_secret: "{{ lookup('ansible.builtin.password', pihpc_secrets_dir ~ '/portal_secret chars=ascii_letters,digits length=64') }}"
 
 # --- optional CTF (private shv_ctf_27 repo, checked out next to PiHPC) ------

@@ -7,6 +7,8 @@
 #   staff            - other machines on the cluster network (the staff laptop): admin SSH
 #   attendee network - laptops on the table switches ({{ pihpc_user_subnet }}): the portal,
 #                      DNS, time and DHCP on the head; SSH on the login nodes; nothing else
+#   switches         - the managed switches' admin pages: staff only, so every node users
+#                      can log in to or run jobs on refuses connections to them (output chain)
 {% set is_head = inventory_hostname in groups['head'] %}
 {% set is_login = inventory_hostname in groups['login'] %}
 {% set user_if = pihpc_user_iface if (pihpc_user_net | bool and hostvars[inventory_hostname].pihpc_user_ip is defined) else '' %}
@@ -98,6 +100,15 @@ table inet filter {
 
     chain output {
         type filter hook output priority filter; policy accept;
+{% if pihpc_switches and (not is_head or is_login or inventory_hostname in groups['compute']) %}
+
+        # Jobs and logins must not reach the switches' admin pages (web, SSH, SNMP, ...).
+        # Staff manage them from the head or the staff laptop (docs/SWITCHES.md). IPv6 is
+        # off on the cluster interface, so link-local addresses are out of reach too.
+        ip daddr { {{ pihpc_switches | map(attribute='ip') | join(', ') }} } ct state new reject with icmpx admin-prohibited
+        # TP-Link Easy Smart discovery and login (TL-SG108E) are broadcast, so not caught above
+        udp dport { 29808, 29809 } reject with icmpx admin-prohibited
+{% endif %}
     }
 }
 {% if pihpc_network_mode == 'gateway' and is_head %}
