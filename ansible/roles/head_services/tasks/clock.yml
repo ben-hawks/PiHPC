@@ -60,15 +60,21 @@
     - name: pihpc-clock-check
       content: |
         #!/bin/bash
-        # Managed by Ansible (PiHPC): at boot, trust the clock if a battery RTC
-        # holds a plausible time (not before this script was installed).
+        # Managed by Ansible (PiHPC): at boot, if a battery RTC holds a plausible
+        # time (not before this script was installed), set the system clock from
+        # it and trust it. Debian's udev hook skips this on systemd systems, and
+        # the kernel can't do it because the RTC driver is a module.
         set -u
         floor={{ lookup('ansible.builtin.pipe', 'date -u +%s') }}
         [[ -e /dev/rtc0 ]] || exit 0
         rtc=$(date -u -d "$(hwclock -r 2>/dev/null)" +%s 2>/dev/null) || exit 0
         if (( rtc >= floor )); then
+            hwclock --hctosys || exit 0
             install -d -m 0755 /run/pihpc
             echo "$(date '+%F %T %Z') from the RTC" > /run/pihpc/clock-confirmed
+            logger -t pihpc-clock-check "system clock set from the RTC: $(date '+%F %T %Z')"
+        else
+            logger -t pihpc-clock-check "RTC time not plausible; run: sudo pihpc-settime"
         fi
 
 - name: Clock check at boot
@@ -77,8 +83,14 @@
     mode: "0644"
     content: |
       [Unit]
-      Description=PiHPC: trust the clock if the RTC holds a plausible time
+      Description=PiHPC: set the clock from the RTC if it holds a plausible time
+      {% if pihpc_head_rtc | length > 0 %}
+      Wants=dev-rtc0.device
+      After=dev-rtc0.device
+      Before=chrony.service time-set.target
+      {% else %}
       After=time-set.target
+      {% endif %}
       [Service]
       Type=oneshot
       ExecStart=/usr/local/sbin/pihpc-clock-check
@@ -94,6 +106,13 @@
 
 # Ansible has just stepped the clock from the controller (common role), so the
 # time is known to be right for the rest of this boot.
+- name: Write the controller's time to the RTC
+  ansible.builtin.command: hwclock --systohc
+  when: pihpc_head_rtc | length > 0
+  register: pihpc_rtc_write
+  changed_when: pihpc_rtc_write.rc == 0
+  failed_when: false    # no /dev/rtc0 until the reboot after the overlay is added
+
 - name: Runtime directory
   ansible.builtin.file:
     path: /run/pihpc

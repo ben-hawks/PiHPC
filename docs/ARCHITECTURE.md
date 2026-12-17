@@ -152,9 +152,12 @@ Raspberry Pi Imager, so freshly flashed nodes come up at their final address bef
 A Pi has no battery-backed clock, and in `isolated` mode there is no NTP upstream. The head serves
 time to the cluster with chrony, so it has to be right first:
 
-* With an RTC module (a DS3231 on the head's I2C pins), set `pihpc_head_rtc: ds3231`. Ansible adds
-  the `i2c-rtc` overlay and removes `fake-hwclock`. At boot `pihpc-clock-check` trusts the RTC if it
-  reads a time after the install date.
+* With an RTC (the travel build uses a Waveshare RTC WatchDog HAT (B): a DS3231 on the head's I2C
+  pins with a CR1220 backup cell), set `pihpc_head_rtc: ds3231`. Ansible adds the `i2c-rtc`
+  overlay, removes `fake-hwclock`, and writes the controller's time to the RTC on every run. At
+  boot, before chrony starts, `pihpc-clock-check` sets the system clock from the RTC if it reads a
+  time after the install date. The HAT's watchdog is not used: the Pi 4 keeps its own supply, and
+  nothing feeds the watchdog.
 * Without one, an admin runs `sudo pihpc-settime` after power-on. With no argument it shows the time;
   `--confirm` accepts it; `pihpc-settime "2027-03-14 09:30"` sets it (and the RTC if there is one).
 * Either way the marker `/run/pihpc/clock-confirmed` is written. The scratch purge and the event

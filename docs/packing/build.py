@@ -272,7 +272,7 @@ def service_layer(n):
         s.case(SW, SH, "Service case · layer 2 (lift-out tray, 2.2 in)", "lift out by the tabs to reach layer 1")
         s.rect(0.6, 0.6, 7.8, 4.0, "compute", None, num=9)
         s.text(4.5, 1.12, "Head module (one velcro plate)", size=11, weight="bold")
-        s.rect(0.9, 1.35, 4.6, 2.6, "compute", "head01", ["Pi 4 in its case", "+ USB-Eth (eth1)"])
+        s.rect(0.9, 1.35, 4.6, 2.6, "compute", "head01", ["Pi 4 + RTC HAT", "+ USB-Eth (eth1)"])
         s.rect(5.75, 1.6, 2.56, 1.97, "storage", "SSD", "X9 1 TB")
         s.rect(8.8, 0.6, 6.2, 4.0, "network", "Core switch", ["TL-SG108E · grey cables", "1 cab A  2 cab B  3 head01",
                "4 admin laptop  5 spare"], num=10)
@@ -422,7 +422,7 @@ def cards_html():
                       "Wait 30 s after the last green light stops, then switch the strip off.",
                       "Unplug the cables and coil them with the mains cord into the cable well.",
                       "Tick the contents list; close the lid; lock both latches."]
-    tray_contents = ["9  Head module: head01, SSD, USB-Ethernet (eth1)", "10  Core switch TL-SG108E (grey)",
+    tray_contents = ["9  Head module: head01 + RTC HAT, SSD, USB-Eth (eth1)", "10  Core switch TL-SG108E (grey)",
                      "11  User switch TL-SG108 (blue)", "12  Pi 4 PSU and USB-C PD charger (monitor)",
                      "13  Keyboard", "14  Cable pouch: HDMI, mouse", "15  Tool roll, gaffer tape",
                      "16  Cat6 3 m: 5 grey, 1 blue", "17  Sign folder: quick-start cards, fingerprint sign",

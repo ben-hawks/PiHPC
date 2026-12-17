@@ -61,7 +61,8 @@ pihpc_path_scratch: /pscratch/sd
 pihpc_path_cfs: /global/cfs/cdirs
 pihpc_path_software: /global/common/software
 pihpc_scratch_purge_days: 14
-# Battery RTC module on the head (Pi 4 GPIO I2C), e.g. "ds3231"; "" for none. Without one,
+# Battery RTC on the head (Pi 4 GPIO I2C), e.g. "ds3231" for the Waveshare RTC WatchDog
+# HAT (B) in the BOM (set for head01 in inventory/hosts.yml); "" for none. Without one,
 # run `sudo pihpc-settime` after every boot at an event (purges wait for it).
 pihpc_head_rtc: ""
 # Per-user disk quota on the head SSD: everything a user owns there ($HOME, $SCRATCH, $CFS).

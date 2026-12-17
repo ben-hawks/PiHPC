@@ -178,8 +178,10 @@ runs with `--limit` still write the real hardware of nodes outside the limit int
 ## 6. First login
 
 After every power-on, an admin checks the head's clock with `sudo pihpc-settime` (a Pi has no
-battery-backed clock, and an isolated cluster has no NTP upstream). Add a DS3231 RTC module and set
-`pihpc_head_rtc: ds3231` to skip this; see [ARCHITECTURE.md](docs/ARCHITECTURE.md#clock).
+battery-backed clock, and an isolated cluster has no NTP upstream). The travel build's head has
+a Waveshare RTC WatchDog HAT (B) with a DS3231 clock (`pihpc_head_rtc: ds3231` in
+`inventory/hosts.yml`), so this is only a check; without an RTC you set the time each time. See
+[ARCHITECTURE.md](docs/ARCHITECTURE.md#clock).
 
 
 1. Open `https://10.10.0.1/` (or `https://portal` from a cluster node). To avoid certificate
