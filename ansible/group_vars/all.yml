@@ -109,3 +109,9 @@ pihpc_secrets_dir: "{{ playbook_dir }}/secrets"
 pihpc_ldap_admin_password: "{{ lookup('ansible.builtin.password', pihpc_secrets_dir ~ '/ldap_admin chars=ascii_letters,digits length=32') }}"
 pihpc_slurmdb_password: "{{ lookup('ansible.builtin.password', pihpc_secrets_dir ~ '/slurmdb chars=ascii_letters,digits length=32') }}"
 pihpc_portal_secret: "{{ lookup('ansible.builtin.password', pihpc_secrets_dir ~ '/portal_secret chars=ascii_letters,digits length=64') }}"
+
+# --- optional CTF (private shv_ctf_27 repo, checked out next to PiHPC) ------
+# true adds the pihpc_ctf role: oracle and scoreboard (https://portal/ctf/) on the
+# head, the `ctf` command on login nodes. Profiles, setup and the event runbook are
+# in that repo's docs/STAFF.md.
+pihpc_ctf_enabled: false

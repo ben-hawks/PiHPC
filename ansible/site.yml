@@ -95,3 +95,12 @@
   hosts: vis
   become: true
   roles: [kiosk]
+
+- name: Optional CTF engine (needs the private shv_ctf_27 repo)
+  hosts: head:login
+  become: true
+  tasks:
+    - name: CTF oracle on the head, ctf command on login nodes
+      ansible.builtin.include_role:
+        name: pihpc_ctf
+      when: pihpc_ctf_enabled | bool

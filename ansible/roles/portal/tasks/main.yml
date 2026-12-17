@@ -101,6 +101,14 @@
     mode: "0644"
   notify: Reload nginx for the portal
 
+- name: Directory for extra portal locations (optional roles drop files here)
+  ansible.builtin.file:
+    path: /etc/nginx/pihpc-locations
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: Enable the nginx portal site
   ansible.builtin.file:
     src: /etc/nginx/sites-available/pihpc-portal

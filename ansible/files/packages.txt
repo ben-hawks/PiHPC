@@ -80,3 +80,7 @@ dpkg-dev
 gnupg
 openssh-client
 sssd-tools
+# optional CTF engine (pihpc_ctf role, private shv_ctf_27 repo)
+python3-yaml
+shellcheck
+sqlite3

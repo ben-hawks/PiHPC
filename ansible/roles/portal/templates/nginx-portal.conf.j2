@@ -40,6 +40,9 @@ server {
         default_type text/plain;
     }
 
+    # Extra locations from optional roles (e.g. the CTF scoreboard at /ctf/).
+    include /etc/nginx/pihpc-locations/*.conf;
+
     location / {
         proxy_pass http://127.0.0.1:{{ pihpc_portal_port }};
         proxy_set_header Host              $host;

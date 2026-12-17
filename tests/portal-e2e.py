@@ -176,7 +176,7 @@ r = w.get(B + "/account/sshproxy", allow_redirects=False)
 check(r.status_code in (302, 303) and "/account" in r.headers.get("Location", ""),
       "ws01 cannot open sshproxy before changing the password")
 r = requests.post(B + "/api/sshproxy", data="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK0wmN/Cr3JXqmLW7u+g9pTh+wBdK8sWkLcWdqDd2bbR x",
-                  auth=("ws01", PW["ws01"]))
+                  auth=("ws01", PW["ws01"] + "123456"))  # password + OTP
 check(r.status_code == 401 and "new password" in r.text, "sshproxy API refuses a must-change account: " + r.text.strip())
 r = w.post(B + "/account/password", data={"old_password": PW["ws01"], "new_password": "Teal-Kayak-Morning-44",
                                           "confirm_password": "Teal-Kayak-Morning-44", "csrf_token": csrf(w)})
