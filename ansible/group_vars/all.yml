@@ -50,12 +50,12 @@ pihpc_uid_min: 20000
 pihpc_project_gid_min: 60000
 pihpc_admin_group: pihpc_admins
 pihpc_admin_group_gid: 59000
-# Initial cluster accounts; afterwards manage users in the web portal (Iris-style)
+# Initial cluster accounts; afterwards manage users in the web portal
 pihpc_initial_admins: []        # e.g. [{user: alice, name: "Alice Smith", project: m0001}]; passwords land in secrets/initial-password-<user>
 pihpc_initial_projects:
   - {name: m0001, description: "PiHPC training project"}
 
-# --- storage (Perlmutter-style) -------------------------------------------
+# --- storage ----------------------------------------------------------------
 pihpc_path_homes: /global/homes
 pihpc_path_scratch: /pscratch/sd
 pihpc_path_cfs: /global/cfs/cdirs

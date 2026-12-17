@@ -1,7 +1,7 @@
 #!/bin/sh
 # Managed by Ansible (PiHPC): PAM account check on login nodes.
 # A password set by the staff (shadowLastChange = 0) must be replaced on the
-# portal before the account may log in, as at NERSC where Iris owns passwords.
+# portal before the account may log in, where passwords are managed.
 # Accounts that are not in LDAP (local admins) and LDAP outages pass: sssd
 # still decides whether the login itself is allowed.
 [ -n "$PAM_USER" ] || exit 0

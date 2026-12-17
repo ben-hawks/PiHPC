@@ -25,7 +25,7 @@
       # Managed by Ansible (PiHPC)
       {{ pihpc_modulefiles }}
 
-- name: Default modules at login (like Perlmutter's default environment)
+- name: Default modules at login (a default environment, as on production systems)
   ansible.builtin.copy:
     dest: /etc/profile.d/z00-pihpc-modules.sh
     mode: "0644"

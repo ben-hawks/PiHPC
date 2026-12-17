@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# sshproxy.sh -- get a 24-hour PiHPC SSH certificate (modelled on NERSC's sshproxy.sh).
+# sshproxy.sh -- get a 24-hour PiHPC SSH certificate.
 #
 # A new ed25519 key pair is generated locally; only the PUBLIC key is sent, with
 # your password + one-time password, over HTTPS to the portal. The portal's
@@ -29,7 +29,7 @@ Usage: $(basename "$0") [options]
   -a             also add the key and certificate to ssh-agent (expires with the certificate)
   -h             show this help
 You will be prompted for your password immediately followed by your 6-digit OTP
-(password+OTP, as at NERSC). If you have not enrolled MFA, enter only your password.
+(password+OTP). If you have not enrolled MFA, enter only your password.
 EOF
 }
 

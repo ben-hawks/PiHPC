@@ -1,13 +1,13 @@
 # Modulefiles expected by the example catalogue
 
-The examples call `module load <name>`, as users do on Perlmutter. Everything comes from
+The examples call `module load <name>`, as users do on most HPC systems. Everything comes from
 Debian packages installed under `/usr`, so most of these modules are thin. They make the
 user experience match a real centre (`module avail`, `module spider`, `module help`) and
 they set a few environment variables that matter. The `software` Ansible role installs
 them as Lmod Lua modulefiles under `/global/common/software/modulefiles/<name>/<version>.lua`
 (templates in `ansible/roles/software/templates/`, list in `pihpc_app_modules` in the role's
 defaults), with the default MPI module (`pihpc_default_mpi`, normally `openmpi`) loaded for
-every user at login (like `PrgEnv-gnu` and `cray-mpich` on Perlmutter). The version is the
+every user at login (like the default programming environment on a Cray system). The version is the
 Debian package version (`bio` uses the release codename). An application module is only
 written if its packages are installed.
 
@@ -18,8 +18,8 @@ written if its packages are installed.
 | `python` | no | bio-variants, ml-sweep, image-filter, nbody (plot.py) | Debian's `/usr/bin/python3` with numpy, scipy, scikit-learn, matplotlib, PIL, h5py and mpi4py from apt. Loads the default MPI module (for mpi4py). Sets `PYTHONNOUSERSITE=1` so `~/.local` packages do not break the shared stack, and `MPLBACKEND=Agg` (no display on compute nodes). `help()` says that mpi4py is built against **Debian's default MPI** (`mpi-default-bin`), which is Open MPI everywhere except 32-bit trixie (MPICH). |
 | `lammps` | no | lammps-lj | Loads the default MPI module. Sets `LAMMPS_POTENTIALS=/usr/share/lammps/potentials`. `whatis`: Debian `lammps` (binary `lmp`, OPENMP package included). |
 | `espresso` | no | qe-silicon | Quantum ESPRESSO from Debian (`pw.x`, `ld1.x`, ...). Loads the default MPI module. Sets `OMP_NUM_THREADS=1` (pure-MPI default) and `ESPRESSO_TMPDIR=$SCRATCH/espresso-tmp` (QE's default `outdir`, so stray runs never fill `$HOME`; `$SCRATCH` is read when the module loads). |
-| `bio` | no | bio-variants | A bundle "module" for `bwa`, `samtools`, `bcftools` (all in `/usr/bin`). Only `whatis`/`help` with versions; nothing to set. Perlmutter users would load these one by one or with conda; one bundle keeps `module avail` short. |
-| `hdf5` | no | parallel-io | Loads the default MPI module. Sets `HDF5_USE_FILE_LOCKING=FALSE`, which is needed on NFS (and is what NERSC recommends on some filesystems), and `HDF5_PC=hdf5-<default MPI>` (the pkg-config name `parallel-io/Makefile` uses; without the module it falls back to `hdf5-mpi`). `h5ls`/`h5dump` come from `hdf5-tools`. |
+| `bio` | no | bio-variants | A bundle "module" for `bwa`, `samtools`, `bcftools` (all in `/usr/bin`). Only `whatis`/`help` with versions; nothing to set. Large centres would offer these one by one or through conda; one bundle keeps `module avail` short. |
+| `hdf5` | no | parallel-io | Loads the default MPI module. Sets `HDF5_USE_FILE_LOCKING=FALSE`, which is needed on NFS (and is a common recommendation on shared filesystems), and `HDF5_PC=hdf5-<default MPI>` (the pkg-config name `parallel-io/Makefile` uses; without the module it falls back to `hdf5-mpi`). `h5ls`/`h5dump` come from `hdf5-tools`. |
 
 Modules from the architecture (`sph`, `pibrot`) are unchanged and not listed here.
 

@@ -31,7 +31,7 @@ AuthenticationMethods publickey hostbased
 AllowGroups {{ pihpc_admin_user }} {{ pihpc_admin_group }}
 
 {% endif %}
-# Cluster users cannot install their own long-lived keys: like NERSC, keys
+# Cluster users cannot install their own long-lived keys: as at many centres, keys
 # come from sshproxy. Only the local admin account uses authorized_keys.
 AuthorizedKeysFile none
 Match User {{ pihpc_admin_user }}

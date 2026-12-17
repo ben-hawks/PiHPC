@@ -38,6 +38,7 @@ third-party is vendored into this repository except as listed above.
 
 ## Inspiration
 
-The cluster's design follows [NERSC](https://www.nersc.gov/)'s Perlmutter system and its user
-documentation: node naming, filesystem paths, QOS names, sshproxy and the Iris account portal.
-PiHPC is not affiliated with or endorsed by NERSC, ORNL, OLCF or Raspberry Pi Ltd.
+Several conventions (node naming, filesystem paths, QOS names, SSH certificates from the portal,
+a self-service account portal) follow common practice at large HPC centres, as described in their
+public user documentation. PiHPC is not affiliated with or endorsed by any HPC centre, ORNL, OLCF
+or Raspberry Pi Ltd.

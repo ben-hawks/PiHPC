@@ -15,7 +15,7 @@ with four simple loops over arrays much larger than the CPU caches:
 | Add    | `c = a + b`    | 24 |
 | Triad  | `a = b + s*c`  | 24 |
 
-A Pi 3B+ moves a few GB/s, while a Perlmutter CPU node moves around 400 GB/s. That
+A Pi 3B+ moves a few GB/s, while a modern supercomputer's CPU node moves around 400 GB/s. That
 ratio, more than clock speed, explains why many codes are about 100× slower on a Pi.
 
 `stream.c` is a fresh, small implementation in the spirit of STREAM. It is not the

@@ -77,7 +77,7 @@ def create_app(config=None, start_collector=True):
             session["csrf"] = secrets.token_urlsafe(32)
 
     # Until a user replaces the initial or reset password, the portal offers
-    # only the password form (like Iris at NERSC).
+    # only the password form (as on account portals at large centres).
     MUST_CHANGE_OK = {"account", "account_password", "logout", "static", "status", "api_status",
                       "healthz", "login", "login_otp"}
 

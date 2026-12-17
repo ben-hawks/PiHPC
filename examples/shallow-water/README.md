@@ -7,7 +7,7 @@
 The **shallow-water equations** describe a thin layer of fluid on a rotating planet. They
 are the simplest equations with the key ingredients of weather and ocean models: gravity
 waves, and the Coriolis force from the planet's rotation. Every new dynamical core
-(including those in climate models run on Perlmutter) is tested on them first.
+(including those in climate models run on supercomputers) is tested on them first.
 
 We drop a 1 m high Gaussian mound of water, 100 km wide, into a 2000 km periodic basin on
 an "f-plane" (constant Coriolis parameter f = 10⁻⁴ s⁻¹, as at mid-latitudes). Gravity

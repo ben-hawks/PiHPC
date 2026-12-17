@@ -7,7 +7,7 @@
 **Molecular dynamics** (MD) moves atoms with Newton's laws. The forces come from an
 interatomic potential. The Lennard-Jones (LJ) potential, V(r) = 4ε[(σ/r)¹² − (σ/r)⁶],
 describes noble gases such as argon and is the "hydrogen atom" of MD. **LAMMPS**
-(Sandia; GPL-2.0) is one of the most widely used MD codes on Perlmutter and other
+(Sandia; GPL-2.0) is one of the most widely used MD codes on large
 supercomputers.
 
 We start 32,000 atoms on a perfect face-centred-cubic lattice at liquid-argon density

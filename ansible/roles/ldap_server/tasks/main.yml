@@ -93,7 +93,7 @@
         server_uri: ldapi:///
 
     # Passwords are never readable, and only pihpc-admin (the portal) writes them or
-    # shadowLastChange: users change passwords on the portal, as on NERSC's Iris, so
+    # shadowLastChange: users change passwords on the portal, so
     # the password policy and "must change" cannot be bypassed with ldappasswd. Everything a
     # login needs (posix attributes) is readable by authenticated and anonymous
     # clients, as with NSS on any real cluster.

@@ -6,7 +6,7 @@
 
 The TOP500 list ranks supercomputers by **HPL** (High-Performance Linpack). HPL solves a
 dense N×N linear system `Ax = b` by LU factorisation. That takes about (2/3)·N³
-floating-point operations, so it reports GFLOP/s. Perlmutter's CPU partition runs
+floating-point operations, so it reports GFLOP/s. A large supercomputer's CPU partition runs
 at petaflops; a Pi 3B+ manages roughly 1–5 GFLOP/s. **HPCC** (HPC Challenge) runs HPL plus
 benchmarks that stress other parts of the machine: DGEMM (matrix multiply), STREAM
 (memory), PTRANS (transpose, network), RandomAccess (GUPS, random memory updates),

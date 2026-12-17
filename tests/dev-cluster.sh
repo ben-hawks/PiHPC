@@ -13,7 +13,7 @@
 #
 # Layout mirrors production (ARCHITECTURE.md): /etc/pihpc/{cluster.json,
 # ldap-admin.secret,users.oath,ssh/user_ca,ca.crt}, /usr/local/sbin/pihpc-admin,
-# portal as user "pihpc_portal" with the production sudo rule, Perlmutter-style
+# portal as user "pihpc_portal" with the production sudo rule, production-style
 # /global/homes, /pscratch/sd and /global/cfs/cdirs.
 #
 # Differences from production (documented, deliberate):
@@ -299,7 +299,6 @@ if [ "$(id -u)" -ge 20000 ]; then
     u0=$(printf %.1s "$USER")
     export SCRATCH=/pscratch/sd/$u0/$USER
     export CFS=/global/cfs/cdirs
-    export NERSC_HOST=pihpc
     export PIHPC_CLUSTER=pihpc
 fi
 PROFILE
@@ -328,7 +327,7 @@ start_slurm() {
     if ! sacctmgr -nP show cluster format=Cluster | grep -qx pihpc; then
         sacctmgr -i add cluster pihpc >/dev/null
     fi
-    # Perlmutter-style QOS (ARCHITECTURE.md section 6)
+    # The production QOS (ARCHITECTURE.md section 6)
     qos() { local n="$1"; shift
         sacctmgr -nP show qos "$n" format=Name | grep -qx "$n" || sacctmgr -i add qos "$n" >/dev/null
         sacctmgr -i modify qos "$n" set "$@" >/dev/null || true; }

@@ -5,7 +5,7 @@
 ## Background
 
 Simulations must save their results, and on a supercomputer that means many ranks
-writing at once to a shared parallel filesystem. Perlmutter uses Lustre for
+writing at once to a shared parallel filesystem. Large systems use Lustre for
 `$SCRATCH`; PiHPC uses NFS from the head node, with the same paths. There are
 three common approaches:
 

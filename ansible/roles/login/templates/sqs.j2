@@ -1,5 +1,5 @@
 #!/bin/bash
-# Managed by Ansible (PiHPC): squeue in the style of NERSC's sqs
+# Managed by Ansible (PiHPC): a friendlier squeue (sqs)
 # Usage: sqs [-a] [squeue options]     (-a: all users; default: just you)
 fmt='%.10i %.9P %.12j %.10u %.8q %.3t %.10M %.10l %.5D %.12R'
 if [[ "${1:-}" == "-a" ]]; then shift; exec squeue -o "$fmt" "$@"; fi

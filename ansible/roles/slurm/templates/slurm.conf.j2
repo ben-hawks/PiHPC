@@ -1,5 +1,5 @@
 # Managed by Ansible (PiHPC): Slurm configuration for {{ pihpc_cluster_name }}
-# Modelled on NERSC Perlmutter: users pick a QOS (-q) and a constraint (-C);
+# As at many HPC centres, users pick a QOS (-q) and a constraint (-C);
 # job_submit.lua maps the constraint to a partition and applies policy.
 ClusterName={{ pihpc_cluster_name }}
 SlurmctldHost={{ pihpc_head }}({{ pihpc_head_ip }})

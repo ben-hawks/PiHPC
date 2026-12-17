@@ -6,7 +6,7 @@
 
 **Density functional theory** (DFT) predicts the properties of a material from
 quantum mechanics alone, with no fitted parameters. DFT codes such as **Quantum
-ESPRESSO** (GPL-2.0), VASP, and NWChem use a large share of Perlmutter's cycles.
+ESPRESSO** (GPL-2.0), VASP, and NWChem use a large share of the cycles at big HPC centres.
 
 We ask a textbook question: *how far apart are the atoms in a silicon crystal?* The
 energy of the crystal is computed at several lattice constants `a`. The minimum of E(V)

@@ -1,5 +1,5 @@
 --[[
-  Managed by Ansible (PiHPC): job submission policy, modelled on NERSC Perlmutter.
+  Managed by Ansible (PiHPC): job submission policy, in the style of a production centre.
 
   * Every job must request a node type with -C (cpu or vis); we map it to a partition.
   * The QOS (-q) defaults to {{ pihpc_slurm_default_qos }}.
@@ -53,7 +53,7 @@ function slurm_job_submit(job_desc, part_list, submit_uid)
       return reject("the interactive QOS is for salloc/srun. Use -q debug or -q regular for batch jobs.")
    end
 
-   -- Whole-node allocation except in the shared QOS (as on Perlmutter)
+   -- Whole-node allocation except in the shared QOS (common practice)
    if job_desc.qos ~= "shared" then
       job_desc.shared = 0
    end

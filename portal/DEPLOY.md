@@ -43,7 +43,7 @@ useradd --system --home-dir /var/lib/pihpc_portal --create-home --shell /usr/sbi
   `adm`, `sudo`, `munge`, or `slurm`.
 * It must be able to run the Slurm client commands. Plain munge auth is enough.
   If you set `PrivateData=jobs,usage` in slurm.conf, the portal only sees its own
-  jobs. Leave `PrivateData` unset (Perlmutter's `squeue` shows everyone's jobs too).
+  jobs. Leave `PrivateData` unset (production centres usually show everyone's jobs too).
 
 ## 3. Files
 

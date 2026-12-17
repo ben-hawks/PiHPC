@@ -4,7 +4,7 @@ Bioinformatics bundle (Debian {{ pihpc_module_version }} packages, all in /usr/b
     bwa      {{ pihpc_pkg_versions['bwa'] | default('') }}   read alignment
     samtools {{ pihpc_pkg_versions['samtools'] | default('') }}   SAM/BAM sort, index, flagstat
     bcftools {{ pihpc_pkg_versions['bcftools'] | default('') }}   variant calling and VCF/BCF tools
-On Perlmutter you would load these one by one or use conda; one bundle keeps
+Large centres offer these one by one or through conda; one bundle keeps
 `module avail` short. Nothing is set: the module documents what is installed.
 ]])
 whatis("Name: bio")

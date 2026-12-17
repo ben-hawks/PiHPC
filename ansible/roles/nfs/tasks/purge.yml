@@ -1,6 +1,6 @@
 ---
-# Files in $SCRATCH not accessed for pihpc_scratch_purge_days are deleted, as on
-# Perlmutter. Users are told in the MOTD and the portal.
+# Files in $SCRATCH not accessed for pihpc_scratch_purge_days are deleted, as at most
+# HPC centres. Users are told in the MOTD and the portal.
 - name: Purge script
   ansible.builtin.copy:
     dest: /usr/local/sbin/pihpc-scratch-purge

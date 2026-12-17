@@ -1420,7 +1420,7 @@ def cmd_ssh_sign(ctx, a):
         raise Denied("account expired on %s" % day_to_date(exp - 1))
     if must_change(u):
         raise Denied("you must set a new password on the portal before getting a certificate")
-    # As at NERSC, a certificate needs password + OTP: enroll MFA on the portal first.
+    # A certificate needs password + OTP: enroll MFA on the portal first.
     if oath_secret(cfg, user) is None:
         raise Denied("set up MFA on the portal (My account) before getting a certificate")
     if not a.get("otp"):

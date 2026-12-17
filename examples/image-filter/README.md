@@ -21,7 +21,7 @@ and written as PGM images.
 
 ## Run it interactively (the point of this example)
 
-On Perlmutter you use `salloc` to get nodes for an interactive session and then
+On a Slurm cluster you use `salloc` to get nodes for an interactive session and then
 experiment with `srun`. PiHPC works the same way:
 
 ```bash

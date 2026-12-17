@@ -111,7 +111,7 @@
 
   <section class="panel" id="ssh">
     <h2>SSH access (sshproxy)</h2>
-    <p>Get a 24-hour SSH certificate so you only enter your password and one-time password once a day, as with NERSC's sshproxy.</p>
+    <p>Get a 24-hour SSH certificate so you only enter your password and one-time password once a day.</p>
     <p><a class="btn" href="{{ url_for('account_sshproxy') }}">Get a certificate</a> <a class="btn secondary" href="{{ url_for('sshproxy_script') }}">Download sshproxy.sh</a></p>
     <pre class="block small">./sshproxy.sh -u {{ info.uid }}
 ssh -i ~/.ssh/pihpc {{ info.uid }}@login01</pre>

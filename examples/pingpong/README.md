@@ -10,7 +10,7 @@ Two numbers describe how fast messages move between ranks:
   exchange many small messages.
 * **bandwidth**: the rate for big messages, in MB/s. It limits codes that move a lot of data.
 
-Perlmutter's Slingshot network gives about 2 µs and 25 GB/s. A Pi 3B+'s Gigabit
+A modern supercomputer interconnect gives about 2 µs and 25 GB/s. A Pi 3B+'s Gigabit
 Ethernet is attached through USB 2.0, which caps it at roughly 300 Mbit/s, so it gives
 about 50–100 µs and about 35 MB/s. Inside one node, ranks talk through shared memory,
 which is much faster. `pingpong.c` follows the OSU Micro-Benchmarks (`osu_latency`,

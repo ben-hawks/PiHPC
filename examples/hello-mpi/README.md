@@ -6,7 +6,7 @@
 
 A supercomputer is many ordinary computers ("nodes") connected by a network. A parallel
 program runs as many copies of itself, called *ranks*, and the copies cooperate by sending
-messages through MPI (the Message Passing Interface). On PiHPC, as on Perlmutter,
+messages through MPI (the Message Passing Interface). On PiHPC, as on most Slurm clusters,
 Slurm gives you the nodes and `srun` starts the ranks on them.
 
 ## What the job does

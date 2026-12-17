@@ -1,7 +1,7 @@
 # PiHPC example jobs
 
 A starter catalogue of real HPC workloads, sized for a cluster of Raspberry Pi 3B+ nodes
-(4 cores, 1 GB RAM each) and written the way you would run them on **NERSC Perlmutter**:
+(4 cores, 1 GB RAM each) and written the way you would run them on a **production HPC system**:
 QOS and constraint flags, `srun` as the launcher, Lmod modules, and `$SCRATCH` for job data.
 Everything works on a cluster with **no internet access**. Every input is either generated
 by the job or small enough to ship here.
@@ -57,7 +57,7 @@ less README.md
 
 ## Conventions used in every example
 
-* **Batch header.** As on Perlmutter, you choose a QOS (`-q debug|regular|shared|interactive`) and a
+* **Batch header.** As on many production systems, you choose a QOS (`-q debug|regular|shared|interactive`) and a
   constraint (`-C cpu`), not a partition:
   ```bash
   #SBATCH -q debug            # debug: <= 30 min, <= 2 nodes; regular: whole nodes, <= 4 h

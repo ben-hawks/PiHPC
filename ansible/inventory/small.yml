@@ -1,4 +1,4 @@
-# PiHPC inventory: Perlmutter-style naming. Small 9-Pi layout: one Pi is head, login and vis.
+# PiHPC inventory: HPC-style naming (login, nidNNNN). Small 9-Pi layout: one Pi is head, login and vis.
 #
 # Flash every Pi with the same Raspberry Pi OS image using Raspberry Pi Imager,
 # setting: hostname (below), the admin user (pihpc_admin_user), and your SSH public key.

@@ -18,5 +18,5 @@ module load openmpi
 [ -x ./hello ] || make
 
 echo "Job $SLURM_JOB_ID on nodes: $SLURM_JOB_NODELIST"
-# srun is the MPI launcher on PiHPC (as on Perlmutter) - never mpirun.
+# srun is the MPI launcher on PiHPC (as on most Slurm clusters) - never mpirun.
 srun --cpu-bind=cores ./hello

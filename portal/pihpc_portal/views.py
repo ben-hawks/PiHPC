@@ -363,7 +363,7 @@ def register(app):
     # ------------------------------------------------------------ sshproxy API
     @app.route("/api/sshproxy", methods=["POST"])
     def api_sshproxy():
-        """NERSC-style sshproxy: HTTP Basic auth with password+OTP appended,
+        """sshproxy: HTTP Basic auth with password+OTP appended,
         request body = OpenSSH public key; response = certificate (text)."""
         auth = request.headers.get("Authorization", "")
         if not auth.startswith("Basic "):

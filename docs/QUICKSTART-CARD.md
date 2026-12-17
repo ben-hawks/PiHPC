@@ -1,6 +1,6 @@
 # PiHPC quick start
 
-**A 30-Pi supercomputer, set up like NERSC Perlmutter.** Wired only: the cluster has no Wi-Fi and no internet.
+**A 30-Pi supercomputer, set up like a production HPC centre.** Wired only: the cluster has no Wi-Fi and no internet.
 Full guide: `docs/USER-GUIDE.md`.
 
 ### 1. Connect

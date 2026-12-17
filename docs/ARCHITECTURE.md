@@ -2,7 +2,7 @@
 
 PiHPC is a Raspberry Pi cluster for teaching, built on ORNL's Tiny Titan. People should be able to log in, submit jobs,
 explore, and break things, in an environment that works like a production HPC centre. The design
-follows **NERSC Perlmutter**, scaled down to Pis. Where we cut a corner (NFS instead of Lustre,
+follows the conventions of large production systems, scaled down to Pis. Where we cut a corner (NFS instead of Lustre,
 for example), we keep the user-facing interface the same.
 
 Target hardware and OS: a Raspberry Pi 4 (8 GB, with a USB SSD) as the head node and Raspberry Pi 3B
@@ -13,12 +13,12 @@ variables (`pihpc_*`) and helper commands (`pihpc-admin`, …) share the `pihpc`
 
 ## 1. Node roles
 
-| Role      | Perlmutter analogue     | Services                                                                 |
-|-----------|-------------------------|--------------------------------------------------------------------------|
-| `head`    | management/service nodes| slurmctld, slurmdbd + MariaDB, OpenLDAP, NFS server, chrony server, dnsmasq, internal CA, SSH CA, rsyslog server, offline apt repo, web portal (nginx) |
-| `login`   | `login01..40`           | user SSH entry point (password+OTP or sshproxy cert), Lmod, fail2ban, per-user resource limits |
-| `vis`     | (vis / workflow nodes)  | slurmd in the `vis` partition; owns the display; runs the demo render rank |
-| `compute` | `nid00xxxx`             | slurmd in the `cpu` partition; SSH only through `pam_slurm_adopt` |
+| Role      | Services                                                                 |
+|-----------|--------------------------------------------------------------------------|
+| `head`    | slurmctld, slurmdbd + MariaDB, OpenLDAP, NFS server, chrony server, dnsmasq, internal CA, SSH CA, rsyslog server, offline apt repo, web portal (nginx) |
+| `login`   | user SSH entry point (password+OTP or sshproxy cert), Lmod, fail2ban, per-user resource limits |
+| `vis`     | slurmd in the `vis` partition; owns the display; runs the demo render rank |
+| `compute` | slurmd in the `cpu` partition; SSH only through `pam_slurm_adopt` |
 
 Roles are Ansible inventory groups and can overlap. The default inventory is the 31-Pi travel build
 ([PACKING.md](PACKING.md)):
@@ -39,7 +39,7 @@ with a key that can only run a forced command that replaces that one file.
 
 `/etc/hosts` gives service aliases, so configuration names services rather than machines:
 `slurmctl`, `slurmdb`, `ldap`, `nfs`, `ntp`, `portal`, `repo`. Each resolves to the head node.
-`login` resolves to every login node, like `perlmutter.nersc.gov`. The domain is `pihpc.internal`:
+`login` resolves to every login node, like the round-robin login address of a large centre. The domain is `pihpc.internal`:
 `.local` belongs to mDNS, and macOS and Linux laptops would not ask dnsmasq for it.
 
 ## 2. Networking (`pihpc_network_mode`)
@@ -106,14 +106,14 @@ Raspberry Pi Imager, so freshly flashed nodes come up at their final address bef
   bypassed with a direct LDAP modify.
 * The admin account created by Raspberry Pi Imager (`pihpc_admin_user`, UID 1000) is local-only. It is
   used by Ansible and never by cluster users.
-* **Projects**, as on NERSC: `m0001`, `m0002`, … Each is an LDAP posixGroup, a Slurm account
+* **Projects**, as at many centres: `m0001`, `m0002`, … Each is an LDAP posixGroup, a Slurm account
   (`sacctmgr`), and a `$CFS` directory. A user's default project is their default Slurm account.
 * Admins are members of the LDAP group `pihpc_admins`. That group grants access to the admin portal and
   `sudo` on login nodes. The helper recognises it by name, even though its GID (59000 in the dev
   cluster) sits below the managed project range.
 * **MFA**: TOTP via `pam_oath` on login nodes. The OATH secrets file is `/etc/pihpc/users.oath`,
-  root-only, managed by `pihpc-admin`. Users enroll on the web portal, as on NERSC's Iris.
-* **sshproxy**: modelled on NERSC's. A user authenticates to the portal with password + OTP and
+  root-only, managed by `pihpc-admin`. Users enroll on the web portal.
+* **sshproxy**: a user authenticates to the portal with password + OTP and
   receives an SSH certificate valid for 24 hours, signed by the cluster's SSH user CA. Login nodes
   trust it through `TrustedUserCAKeys`. A client script `sshproxy.sh` is downloadable from the portal.
   A certificate always needs MFA: users who have not enrolled are told to set it up first, and the
@@ -163,7 +163,7 @@ time to the cluster with chrony, so it has to be right first:
 
 ### What is deliberately open
 
-PiHPC keeps the defaults of a real centre where they are what users will meet on Perlmutter, and
+PiHPC keeps the defaults of a real centre where they are what users will meet at production centres, and
 explains them to users ([USER-GUIDE.md section 9](USER-GUIDE.md#9-what-other-users-can-see)) instead
 of tightening them:
 
@@ -178,7 +178,7 @@ Some things are stricter than typical: `$HOME` and `$SCRATCH` are created `0700`
 `hidepid`, and `authorized_keys` is ignored for users in favour of sshproxy certificates. Admins on
 the head can read every user's files, as anywhere.
 
-## 5. Storage (Perlmutter-style paths, NFS from the head)
+## 5. Storage (HPC-style paths, NFS from the head)
 
 | Path                            | Env var    | Notes                                              |
 |---------------------------------|------------|----------------------------------------------------|
@@ -204,12 +204,12 @@ anything beyond a booth, put `/global`, `/pscratch` and the snapshots on a separ
 disk and mount it before running Ansible. Production centres keep user data off system disks for
 the same reason.
 
-## 6. Slurm (as users experience it on Perlmutter)
+## 6. Slurm (as users experience it at a production centre)
 
 * `ClusterName=pihpc`. slurmctld and slurmdbd run on the head. Every node in `vis` or `compute` runs slurmd.
 * Users choose a **QOS** (`-q`) and a **constraint** (`-C`), not a partition. `job_submit.lua` maps
   `-C cpu` → partition `cpu` and `-C vis` → partition `vis`. A job with no constraint is rejected
-  with a Perlmutter-style message.
+  with a clear message.
 
 | QOS          | Max wall | Limits                                 | Notes                         |
 |--------------|----------|----------------------------------------|-------------------------------|
@@ -225,7 +225,7 @@ the same reason.
 * `pam_slurm_adopt` on compute nodes.
 * Node health check (`HealthCheckProgram`): drains a node that is under-voltage, thermally
   throttled (`vcgencmd get_throttled`), missing mounts, or over temperature.
-* MPI: **Open MPI with PMIx**, launched with `srun` as on Perlmutter. MPICH is available as an
+* MPI: **Open MPI with PMIx**, launched with `srun` as on most Slurm clusters. MPICH is available as an
   alternate module. Modules: `openmpi` (default), `mpich`, `sph`, `pibrot`, and thin modules
   for the Debian-packaged software the example jobs use: `python`, `lammps`, `espresso`, `bio`,
   `hdf5` (see `examples/modules.md`).
@@ -239,15 +239,15 @@ the same reason.
 * **The vis node is login01.** `-C vis` and `-L display` jobs run on the login node that drives the
   display, as on small centres where a visualisation node also takes logins. A heavy vis job slows
   that login node down; `login02` is unaffected.
-* Helper commands, as at NERSC: `sqs` (formatted queue), `showquota` (usage and quota), and the
-  `iris`-style `pihpc-projects` (projects with descriptions, default project, default QOS,
+* Helper commands, as at many centres: `sqs` (formatted queue), `showquota` (usage and quota), and the
+  `pihpc-projects` (projects with descriptions, default project, default QOS,
   CPU-hours used and fairshare).
 
 ## 7. Web portal (head, nginx → waitress on 127.0.0.1:8080)
 
 * **Status** (public, read-only): node states and utilisation (CPU, memory, temperature, load,
   throttling from `prometheus-node-exporter` on every node), queue, recent jobs, partitions and QOS,
-  and filesystem usage. This plays the role of the NERSC status page.
+  and filesystem usage. This plays the role of a centre's public status page.
 * **My account** (login: LDAP password + OTP): my jobs (cancel), my projects and usage, MFA
   enrollment, sshproxy certificate, password change.
 * **Admin** (`pihpc_admins` members): users (create, lock, unlock, delete, reset password/MFA), groups and

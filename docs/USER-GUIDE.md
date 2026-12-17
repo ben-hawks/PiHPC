@@ -7,15 +7,15 @@ job ran on a supercomputer". You don't need any HPC experience. For a one-page v
 ## 1. What is PiHPC?
 
 PiHPC is a small supercomputer built from 30 Raspberry Pis. It is set up like
-NERSC's Perlmutter, scaled down to Pis:
+a production supercomputer, scaled down to Pis:
 - two **login nodes** (`login01` and `login02`, reached together as `login`) where you log
   in, edit and compile
 - 28 **compute nodes** (`nid0001`–`nid0028`), each with 4 cores and 1 GB of memory, where your jobs run
-- the **Slurm** batch scheduler, with Perlmutter's QOS names and `-C cpu`
-- Perlmutter's filesystem paths (`$HOME`, `$SCRATCH`, `$CFS`)
-- an Iris-style **web portal** with multi-factor authentication (MFA)
+- the **Slurm** batch scheduler, with QOS and node types (`-C cpu`) as on large systems
+- shared filesystems for home, scratch and project files (`$HOME`, `$SCRATCH`, `$CFS`)
+- a self-service **web portal** with multi-factor authentication (MFA)
 
-The commands you learn here work almost unchanged on Perlmutter. The cluster runs on its own
+The commands you learn here work almost unchanged on large Slurm systems. The cluster runs on its own
 private network, with **no internet and no Wi-Fi**.
 
 ## 2. Connect your laptop
@@ -241,12 +241,13 @@ portal shows only **My account**, refuses SSH certificates, and SSH login says
 `Your password was set by the staff. Set your own at https://portal/ first`. The same applies
 after the staff reset your password.
 
-Change your password on the portal only. `passwd` on a login node doesn't work here, as at
-NERSC, where passwords are changed in Iris. Changing it signs out your other portal sessions.
+Change your password on the portal only. `passwd` on a login node doesn't work here: as at many
+centres, passwords are changed on the account portal. Changing it signs out your other portal
+sessions.
 
 ### 3.4 Set up MFA (required for SSH)
 
-Like NERSC, PiHPC uses a one-time password (OTP) from an authenticator app on your phone.
+Like many HPC centres, PiHPC uses a one-time password (OTP) from an authenticator app on your phone.
 Any TOTP app works: FreeOTP, Aegis, Google Authenticator, Microsoft Authenticator, or a
 password manager. The app works offline, so your phone doesn't need to be on any network.
 
@@ -267,7 +268,7 @@ You need an SSH client. Windows 10 and 11, macOS and Linux all have `ssh` built 
 PowerShell on Windows, or Terminal on macOS and Linux.
 
 There are two login nodes, `login01` (`10.20.0.2`) and `login02` (`10.20.0.3`). Connect to
-**`login`** and it picks one for you, like `perlmutter.nersc.gov` does. If names don't work on
+**`login`** and it picks one for you, as a big centre's login address does. If names don't work on
 your laptop, use `10.20.0.2` instead of `login`.
 
 Your files in `$HOME` and `$SCRATCH` are the same on both login nodes. Running programs and
@@ -293,7 +294,7 @@ ssh alice@login
 
 ### 4.2 sshproxy certificate from the portal (easiest on Windows)
 
-As at NERSC, sshproxy gives you an SSH certificate that is valid for 24 hours, so you type
+sshproxy gives you an SSH certificate that is valid for 24 hours, so you type
 your password and code once a day.
 
 1. On **My account**, under **SSH access (sshproxy)**, click **Get a certificate**.
@@ -332,7 +333,7 @@ SSH finds `pihpc-cert.pub` automatically because it sits next to `pihpc`.
 
 ### 4.3 sshproxy.sh (macOS, Linux, WSL)
 
-This is the NERSC way. The script creates the key on your laptop and sends only the public
+This is the safer way. The script creates the key on your laptop and sends only the public
 key. It needs `bash` and `curl`, and the CA file from section 2.4.
 
 1. Download the script:
@@ -464,7 +465,7 @@ what each one gives you.
 
 ### 6.2 The two rules
 
-On PiHPC, as on Perlmutter, you choose:
+On PiHPC, as on most production systems, you choose:
 1. **A node type with `-C`**: `-C cpu` (compute nodes) or `-C vis` (the visualisation node).
    This is **required**. You don't choose a partition.
 2. **A QOS with `-q`**. If you leave it out, you get `regular`.
@@ -727,18 +728,18 @@ over within a week after that, so nothing is kept. Copy what you want before the
 - The **portal status page** (<https://portal/>) shows whether nodes are up or busy.
 - `man sbatch`, `man srun` and `module help <name>` work on the login node.
 - Every example has a `README.md` that explains the science and the Slurm options.
-- After the event, NERSC's documentation (docs.nersc.gov) describes the same commands on
-  Perlmutter.
+- After the event, the Slurm documentation (slurm.schedmd.com) and your own centre's user
+  documentation describe the same commands.
 
 ## 9. What other users can see
 
-PiHPC is a shared system, set up like a real HPC centre (NERSC Perlmutter is the model).
+PiHPC is a shared system, set up like a real HPC centre.
 Like those systems it is open by default in some places and private in others. This
 section says which, so you can decide what to put where.
 
 ### 9.1 Slurm: your jobs are public, your environment is not
 
-PiHPC sets no `PrivateData` in `slurm.conf`, so every user can see every job, as at NERSC.
+PiHPC sets no `PrivateData` in `slurm.conf`, so every user can see every job, as at most centres.
 
 | Anyone can see | Only you (and admins) can see |
 |---|---|

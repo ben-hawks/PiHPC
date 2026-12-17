@@ -1,13 +1,13 @@
 # PiHPC
 
 PiHPC turns a stack of Raspberry Pis into a small cluster that behaves like a production HPC
-centre. It is modelled on NERSC's Perlmutter:
+centre. It has:
 - login and compute nodes
 - Slurm with QOS and accounting
 - LDAP accounts with projects, and MFA
-- a shared filesystem at Perlmutter's paths
+- a shared filesystem with home, scratch and project spaces
 - Lmod modules and a catalogue of example jobs
-- an Iris-style web portal
+- a self-service web portal
 - the security layers a real centre runs
 
 People can log in, submit jobs, explore and break things. The whole cluster runs on a network with
@@ -191,7 +191,7 @@ battery-backed clock, and an isolated cluster has no NTP upstream). Add a DS3231
    (`ws01`, `ws02`, …) with an end date, and print the slips. Users must set their own password
    at first login. The accounts stop working after the end date and are deleted, with their
    files, 7 days later.
-3. Users log in like on Perlmutter. Use the password plus the OTP:
+3. Users log in as on any HPC cluster. Use the password plus the OTP:
 
    ```bash
    ssh alice@login01
@@ -207,7 +207,7 @@ battery-backed clock, and an isolated cluster has no NTP upstream). Add a DS3231
    ssh -i ~/.ssh/pihpc alice@login01
    ```
 
-4. Then work as you would on Perlmutter:
+4. Then work as on a production cluster:
 
    ```bash
    module avail; cp -r /global/common/software/examples/hello-mpi $SCRATCH/ && cd $SCRATCH/hello-mpi

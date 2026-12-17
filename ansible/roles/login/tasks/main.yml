@@ -1,6 +1,6 @@
 ---
 # Environment every node shares ($SCRATCH, $CFS ...), then login-node policy.
-- name: Perlmutter-style environment variables
+- name: HPC-style environment variables
   ansible.builtin.copy:
     dest: /etc/profile.d/pihpc.sh
     mode: "0644"
@@ -10,7 +10,6 @@
           u0=$(printf %.1s "$USER")
           export SCRATCH={{ pihpc_path_scratch }}/$u0/$USER
           export CFS={{ pihpc_path_cfs }}
-          export NERSC_HOST={{ pihpc_cluster_name }}   # some NERSC docs/scripts look for this
           export PIHPC_CLUSTER={{ pihpc_cluster_name }}
       fi
 
@@ -44,7 +43,7 @@
         enabled: true
         state: started
 
-    # Nobody gets to monopolise the login node (NERSC limits these too)
+    # Nobody gets to monopolise the login node (production centres limit these too)
     - name: Per-user resource limits on the login node
       ansible.builtin.copy:
         dest: /etc/systemd/system/user-.slice.d/50-pihpc.conf
@@ -91,7 +90,7 @@
         dest: /etc/update-motd.d/50-pihpc-status
         mode: "0755"
 
-    - name: NERSC-style helper commands
+    - name: Helper commands (sqs, showquota, pihpc-projects)
       ansible.builtin.template:
         src: "{{ item }}.j2"
         dest: "/usr/local/bin/{{ item }}"

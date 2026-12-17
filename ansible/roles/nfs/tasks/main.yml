@@ -1,5 +1,5 @@
 ---
-# Perlmutter-style file systems, served over NFSv4 by the head node:
+# HPC-style file systems, served over NFSv4 by the head node:
 #   /global/homes             $HOME    (backed up nightly)
 #   /pscratch/sd              $SCRATCH (purged)
 #   /global/cfs/cdirs         $CFS     (project space)
@@ -16,7 +16,7 @@
     - {path: "{{ pihpc_path_software }}", mode: "0755"}
   when: inventory_hostname == pihpc_head
 
-# Per-letter directories, as on NERSC (/global/homes/a/alice)
+# Per-letter directories (/global/homes/a/alice), as at large centres
 - name: Per-letter home and scratch directories (head)
   ansible.builtin.file:
     path: "{{ item[0] }}/{{ item[1] }}"
