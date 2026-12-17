@@ -68,15 +68,24 @@ Vendors change their limits, so check the instant quote before you pay.
 
 ## Assembly
 
-- **Stack bases:** an M4 x 12 bolt goes down through each base flange and the plate, with an M4
-  nylock nut underneath (16 per plate). The nuts press into the bottom foam.
+- **Bolt length:** the bolt must pass the 3 mm base or clamp flange, the plate and the whole
+  5 mm nylock nut, or the nylon never grips and the nut backs off in transit:
+  - aluminium plate (2.3–2.5 mm): M4 x 12;
+  - 3/16 in (4.75 mm) ABS: M4 x 16;
+  - 1/4 in (6.35 mm) ABS cut by hand: M4 x 20.
+
+  Put a large (penny) washer under each nut on an ABS plate.
+- **Stack bases:** an M4 bolt (length above) goes down through each base flange and the plate,
+  with an M4 nylock nut underneath (16 per plate). The nuts press into the bottom foam.
   - If your vendor offers PEM press-in nuts, you can have M4 nuts fitted instead. Resize the A
     holes to the size the vendor's hardware page gives.
-- **Switch:** the four corner clamps hold it, with M4 x 12 bolts and nylock nuts in slots B1–B8
-  (8 per plate).
+- **Switch:** the four corner clamps hold it, with M4 bolts (length above) and nylock nuts in
+  slots B1–B8 (8 per plate). Its RJ45 ports face the stacks.
   - Set the clamps snug against the switch before you tighten them.
-- **Chargers and power strip:** stick them on with 50 mm industrial hook-and-loop, where the
-  drawing shows.
+- **Chargers and power strip:** stick them on with 50 mm acrylic-adhesive hook-and-loop (3M
+  Dual Lock or similar, not rubber adhesive, which creeps when hot), where the drawing shows, and
+  run a hook-and-loop strap over each one as a backup. Rubber adhesive lets go in a hot hold,
+  and a loose charger is a hammer next to the stacks.
 - **Fitting the plate:** add two strips of hook-and-loop under the plate, to the bottom foam,
   so the plate can't shift. Lift it out by the finger hole (C2) and the switch.
 

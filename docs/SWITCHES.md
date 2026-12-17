@@ -68,9 +68,13 @@ Do one switch at a time, with nothing else plugged into it.
    - TL-SG108E: it has no settings to turn off. Its web page is plain HTTP and its setup
      utility sends the password over the network unencrypted, so log in to it only from the
      staff laptop on core port 4 or directly cabled, never from a node.
-7. **Save the configuration.** On the SG2218, *Save Config* (top right), or the settings are lost
+7. **Let ports come up at once.** PiHPC has no loops between switches, so spanning tree only
+   adds a delay before a newly powered Pi can talk. On the SG2218, turn spanning tree off, or set
+   ports 1–16 as edge ports. The TL-SG108E has no spanning tree to change. Then run the
+   cold-start test in [PACKING.md](PACKING.md#before-the-first-trip).
+8. **Save the configuration.** On the SG2218, *Save Config* (top right), or the settings are lost
    at the next power cycle. The TL-SG108E saves as it goes.
-8. **Label it** with its name and address.
+9. **Label it** with its name and address.
 
 ## Check it
 

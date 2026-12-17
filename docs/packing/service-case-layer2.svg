@@ -66,8 +66,8 @@
 <text x="506.4" y="201.4" font-size="11" text-anchor="middle" font-weight="bold" fill="#ffffff">15</text>
 <rect x="642.0" y="189.0" width="264.0" height="129.0" rx="4" fill="#eeeeee" stroke="#6b7280" stroke-width="1.5"/>
 <text x="774.0" y="236.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#1f2933">Cat6 3 m</text>
-<text x="774.0" y="250.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">5 grey: cab A, cab B, head01,</text>
-<text x="774.0" y="264.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">admin laptop, spare</text>
+<text x="774.0" y="250.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">3 grey: head01, admin laptop,</text>
+<text x="774.0" y="264.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">spare (uplinks: cable wells)</text>
 <text x="774.0" y="278.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">1 blue: head01 → user switch</text>
 <circle cx="650.4" cy="197.4" r="10" fill="#1f2933"/>
 <text x="650.4" y="201.4" font-size="11" text-anchor="middle" font-weight="bold" fill="#ffffff">16</text>
@@ -80,7 +80,7 @@
 <text x="62.4" y="342.4" font-size="11" text-anchor="middle" font-weight="bold" fill="#ffffff">17</text>
 <rect x="393.0" y="369.0" width="513.0" height="117.0" rx="4" fill="#ffffff" stroke="#9ca3af" stroke-width="1.5" stroke-dasharray="6 4"/>
 <text x="649.5" y="424.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#1f2933">Free</text>
-<text x="649.5" y="438.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">room for a spare monitor or a laptop</text>
+<text x="649.5" y="438.5" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2933">small items only (17 x 3.9 in)</text>
 <text x="642.0" y="351.0" font-size="10" text-anchor="start" font-weight="normal" fill="#6b7280">* travel router only for gateway or flat mode</text>
 <rect x="36.0" y="554.0" width="14" height="14" rx="3" fill="#d6e6f7" stroke="#2f6aa8"/>
 <text x="54.6" y="564.6" font-size="11" text-anchor="start" font-weight="normal" fill="#374151">Pi boards</text>
