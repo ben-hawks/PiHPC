@@ -11,7 +11,8 @@ centre. It has:
 - the security layers a real centre runs
 
 People can log in, submit jobs, explore and break things. The whole cluster runs on a network with
-**no internet at all**, and the travel build packs into three Pelican cases for conferences.
+**no internet at all**, and the travel build packs into three Pelican cases for conferences. An
+optional capture-the-flag competition runs on it too (see [Capture the flag](#capture-the-flag)).
 
 PiHPC grew out of ORNL's [Tiny Titan](https://tinytitan.github.io/). Its demos,
 [SPH](https://github.com/ben-hawks/sph) and [PiBrot](https://github.com/ben-hawks/pibrot), are
@@ -43,7 +44,7 @@ lists every part with a link and a price. The default inventory
 
 | Host | Board | Role | Cluster address | Attendee address |
 |---|---|---|---|---|
-| `head01` | Pi 4, 8 GB, with a USB SSD | Slurm controller and accounting, LDAP, NFS, CA, portal, apt repo | 10.10.0.1 | 10.20.0.1 |
+| `head01` | Pi 4, 8 GB, with a USB SSD and an RTC HAT | Slurm controller and accounting, LDAP, NFS, CA, portal, apt repo | 10.10.0.1 | 10.20.0.1 |
 | `login01` | Pi 3B | login node and the demo kiosk (`vis`) | 10.10.0.2 | 10.20.0.2 |
 | `login02` | Pi 3B | login node | 10.10.0.3 | 10.20.0.3 |
 | `nid0001`–`nid0028` | Pi 3B | compute | 10.10.0.101–128 | |
@@ -227,12 +228,26 @@ a Waveshare RTC WatchDog HAT (B) with a DS3231 clock (`pihpc_head_rtc: ds3231` i
 
 | Host           | Role(s)  | Main services                                                         |
 |----------------|----------|-----------------------------------------------------------------------|
-| `head01`       | head     | slurmctld, slurmdbd/MariaDB, slapd, NFS, dnsmasq (DNS, DHCP), chrony, rsyslog, internal CA, nginx + portal, apt repo |
+| `head01`       | head     | slurmctld, slurmdbd/MariaDB, slapd, NFS, dnsmasq (DNS, DHCP), chrony (time from the RTC HAT), rsyslog, internal CA, nginx + portal, apt repo |
 | `login01`      | login, vis | SSH entry (password + OTP, or sshproxy certificate), Lmod, fail2ban, slurmd in the `vis` partition, kiosk |
 | `nid0001-0028` | compute  | slurmd, `pam_slurm_adopt`, SSSD, NFS client, node_exporter            |
 
 Every node runs node_exporter, SSSD, nftables, auditd and chrony. Roles are inventory groups and
 can overlap: in `small.yml` one host is `head`, `login` and `vis`.
+
+## Capture the flag
+
+PiHPC can host a capture-the-flag competition in which attendees play as ordinary cluster users.
+It has 38 challenges in three tracks: *Cluster 101* (using Slurm and an HPC cluster), *It's not
+the cluster, it's you* (problems users cause with their own configuration and jobs) and *Your
+secrets, your responsibility* (what other users can see, and how to protect your work). Players
+use a `ctf` command on the login nodes; the scoreboard is at `https://portal/ctf/`.
+
+The challenge descriptions are public in
+[shv_ctf_27_challenges](https://github.com/ben-hawks/shv_ctf_27_challenges). The engine, the
+checkers and the solutions are in a private repository, which the Ansible role comes from. With
+that repository checked out next to PiHPC, set `pihpc_ctf_enabled: true` and run `site.yml`; the
+last play adds the CTF to the head and login nodes. It is off by default.
 
 ## Development checks
 
