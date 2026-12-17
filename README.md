@@ -234,7 +234,7 @@ can overlap: in `small.yml` one host is `head`, `login` and `vis`.
 
 ## Development checks
 
-Run these from `TinySetup/`:
+Run these from the repository root:
 
 ```bash
 ansible-lint ansible/site.yml ansible/stage.yml && yamllint ansible
